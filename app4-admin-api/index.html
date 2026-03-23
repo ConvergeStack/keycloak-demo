@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App 4 — Admin REST API · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --text-2: #334155; --text-muted: #64748b; --text-faint: #94a3b8;
+      --primary: #3b82f6; --primary-dark: #2563eb; --primary-light: #dbeafe;
+      --success: #10b981; --success-light: #dcfce7;
+      --warning: #f59e0b; --warning-light: #fef3c7;
+      --danger: #ef4444; --danger-light: #fee2e2;
+      --nav-bg: #0f172a; --code-bg: #1e293b; --code-text: #e2e8f0;
+      --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: .9375rem; line-height: 1.6; }
+
+    nav { background: var(--nav-bg); padding: 0 1.5rem; display: flex; align-items: center; gap: .75rem; height: 54px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+    .nav-brand { display: flex; align-items: center; gap: .45rem; color: #fff; font-weight: 700; font-size: .875rem; white-space: nowrap; text-decoration: none; flex-shrink: 0; }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: .2rem; flex: 1; overflow-x: auto; }
+    .nav-links a { display: flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 5px; color: #94a3b8; text-decoration: none; font-size: .775rem; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s; }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip { display: flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset { display: flex; align-items: center; gap: .3rem; background: rgba(245,158,11,.14); color: #fbbf24; border: 1px solid rgba(245,158,11,.28); padding: .2rem .6rem; border-radius: 5px; font-size: .75rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    .main { max-width: 1080px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+    .card-subtitle { font-size: .78rem; font-weight: 400; color: var(--text-muted); margin-left: .25rem; }
+
+    .tip { position: relative; display: inline-flex; align-items: center; cursor: help; margin-left: 3px; vertical-align: middle; }
+    .tip svg { color: var(--text-faint); width: 13px; height: 13px; transition: color .15s; }
+    .tip:hover svg { color: var(--primary); }
+    .tip-box { display: none; position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%); background: var(--code-bg); color: #cbd5e1; font-size: .775rem; line-height: 1.55; font-weight: 400; padding: .6rem .8rem; border-radius: 6px; min-width: 200px; max-width: 300px; z-index: 400; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+    .tip:hover .tip-box { display: block; }
+    .tip-box::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--code-bg); }
+
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem 1.1rem; border: none; border-radius: 6px; font-size: .875rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-secondary { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border-strong); padding: .35rem .8rem; font-size: .8rem; }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; padding: .35rem .8rem; font-size: .8rem; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .alert { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-radius: 6px; font-size: .875rem; margin-bottom: 0; }
+    .alert-error  { background: var(--danger-light);  color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success{ background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
+    .alert button  { background: none; border: none; cursor: pointer; font-size: 1.1rem; margin-left: auto; opacity: .55; flex-shrink: 0; }
+
+    .field { display: flex; flex-direction: column; gap: .3rem; }
+    .field label { font-size: .8rem; font-weight: 700; color: var(--text-2); }
+    .field input, .field select, .field textarea {
+      padding: .45rem .75rem; border: 1px solid var(--border-strong); border-radius: 6px;
+      font-size: .875rem; color: var(--text); background: var(--surface);
+      transition: border-color .15s, box-shadow .15s; width: 100%; font-family: inherit;
+    }
+    .field textarea { font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .8rem; min-height: 100px; resize: vertical; }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .875rem; }
+
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+    .spinner.dark { border-color: var(--border-strong); border-top-color: var(--primary); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Architecture callout */
+    .arch-note { background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid var(--primary); border-radius: 6px; padding: 1rem 1.25rem; font-size: .875rem; color: #1e40af; line-height: 1.65; }
+    .arch-note strong { display: block; margin-bottom: .35rem; font-weight: 700; }
+    .arch-note code { background: rgba(59,130,246,.12); padding: .1rem .35rem; border-radius: 3px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; }
+
+    /* Session info */
+    .session-panel { background: #f0f9ff; border: 1px solid #bae6fd; border-left: 4px solid #0284c7; border-radius: 6px; margin-top: .875rem; overflow: hidden; }
+    .session-row { display: flex; justify-content: space-between; align-items: baseline; padding: .5rem 1rem; border-bottom: 1px solid #bae6fd; font-size: .85rem; }
+    .session-row:last-child { border-bottom: none; }
+    .session-label { font-weight: 700; color: #0c4a6e; white-space: nowrap; margin-right: 1rem; }
+    .session-val { font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; color: #0369a1; word-break: break-all; }
+    .countdown { font-weight: 700; color: var(--danger); }
+    .countdown.valid { color: var(--success); }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; margin-top: .875rem; }
+    th { background: var(--surface-2); padding: .65rem .875rem; text-align: left; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); border-bottom: 2px solid var(--border-strong); }
+    td { padding: .65rem .875rem; border-bottom: 1px solid var(--border); font-size: .875rem; }
+    tr:hover td { background: var(--surface-2); }
+
+    /* Groups */
+    .group-card { border: 1px solid var(--border); border-radius: 6px; margin-bottom: .6rem; overflow: hidden; }
+    .group-header { background: var(--surface-2); padding: .7rem 1rem; display: flex; justify-content: space-between; align-items: center; }
+    .group-header h4 { font-size: .875rem; font-weight: 700; color: var(--text); }
+    .group-path { font-size: .75rem; color: var(--text-muted); font-family: 'SF Mono','Cascadia Code','Monaco',monospace; }
+    .group-members { padding: .65rem 1rem; border-top: 1px solid var(--border); }
+    .member-row { padding: .25rem 0; font-size: .85rem; color: var(--text-2); border-bottom: 1px solid var(--border); }
+    .member-row:last-child { border-bottom: none; }
+    .subgroup-indent { margin-left: 1.5rem; border-left: 2px solid var(--border); padding-left: .875rem; }
+
+    /* API Explorer */
+    .explorer-result { background: var(--code-bg); color: var(--code-text); padding: .875rem 1rem; border-radius: 6px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .75rem; max-height: 400px; overflow-y: auto; margin-top: .875rem; white-space: pre-wrap; word-break: break-all; line-height: 1.5; }
+    .explorer-result.ok  { border-top: 3px solid var(--success); }
+    .explorer-result.bad { border-top: 3px solid var(--danger); }
+    .http-status { font-weight: 700; margin-bottom: .5rem; display: block; }
+    .http-status.ok  { color: #34d399; }
+    .http-status.bad { color: #f87171; }
+
+    /* Collapsible */
+    .collapsible-hdr { background: var(--surface-2); padding: .7rem .875rem; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: .875rem; user-select: none; border: 1px solid var(--border); transition: background .15s; }
+    .collapsible-hdr:hover { background: var(--border); }
+    .collapsible-body { padding: 1rem; border: 1px solid var(--border); border-top: none; border-radius: 0 0 6px 6px; }
+
+    /* Setup */
+    .setup-toggle { display: flex; align-items: center; gap: .5rem; cursor: pointer; user-select: none; }
+    .chevron { color: var(--text-muted); transition: transform .2s; }
+    .chevron.open { transform: rotate(90deg); }
+    .setup-body { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
+    .setup-step { background: var(--surface-2); border-left: 3px solid var(--primary); border-radius: 0 6px 6px 0; padding: .7rem 1rem; font-size: .85rem; line-height: 1.7; color: var(--text-2); }
+    .setup-step h4 { color: var(--text); font-size: .85rem; font-weight: 700; margin-bottom: .25rem; }
+    .setup-step code { background: #e2e8f0; color: #0f172a; padding: .1rem .35rem; border-radius: 4px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; }
+    .setup-warn { background: var(--warning-light); border-left: 3px solid var(--warning); border-radius: 0 6px 6px 0; padding: .6rem 1rem; font-size: .82rem; color: #78350f; }
+
+    [x-cloak] { display: none !important; }
+    @media (max-width: 700px) { nav { padding: 0 1rem; } .main { padding: 1rem; } .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div x-data="app()" x-init="init()" x-cloak>
+
+  <!-- ── Navigation ─────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip" :class="sessionId ? 'on' : 'off'">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+        <span x-show="sessionId" x-text="tokenInfo?.username"></span>
+        <span x-show="!sessionId">No session</span>
+      </div>
+      <button class="btn-reset" @click="resetSession()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <div class="main">
+
+    <!-- Messages -->
+    <div x-show="errorMessage" class="alert alert-error" style="display:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span x-text="errorMessage"></span>
+      <button @click="errorMessage = ''">&#x2715;</button>
+    </div>
+    <div x-show="successMessage" class="alert alert-success" style="display:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22,4 12,14.01 9,11.01"/></svg>
+      <span x-text="successMessage"></span>
+    </div>
+
+    <!-- Architecture callout -->
+    <div class="arch-note">
+      <strong>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:.3rem"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Server-side token architecture
+        <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">The browser never holds the Keycloak admin token. Only a short UUID session ID is stored client-side. This prevents token theft via XSS, browser extensions, or devtools inspection.</span></span>
+      </strong>
+      The browser communicates only with the <strong>Deno server</strong> running on the same origin (<code>:3004</code>). Deno authenticates to Keycloak's <strong>master realm</strong> token endpoint (container-to-container — no CORS needed) and holds the admin access token in server memory. The browser receives a <code>sessionId</code>
+      <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">A UUID (v4) generated by the Deno server on login. Mapped to the admin token in an in-memory Map on the server. Sent as the X-Session-Id request header on every API call.</span></span>
+      (UUID) which is passed as <code>X-Session-Id</code> on every request.
+    </div>
+
+    <!-- ── Step 1: Login ─────────────────────────────────────────── -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        Step 1 — Authenticate (server-side token exchange)
+        <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Uses Keycloak's Resource Owner Password Credentials (ROPC) grant — direct username/password exchange. Only suitable for admin tooling in trusted environments. For end-user auth, always use Authorization Code flow (Apps 1, 2, 5).</span></span>
+      </div>
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:1rem">Credentials are sent to Deno, which exchanges them at Keycloak's <strong>master realm</strong> token endpoint. The resulting admin access token stays on the server.</p>
+
+      <div class="form-grid">
+        <div class="field"><label>Username</label><input type="text" x-model="loginUsername" placeholder="admin-api"></div>
+        <div class="field"><label>Password</label><input type="password" x-model="loginPassword" placeholder="AdminApi1234!"></div>
+      </div>
+
+      <div style="margin-top:.875rem">
+        <button class="btn btn-primary" @click="login()" :disabled="loginLoading">
+          <span class="spinner" x-show="loginLoading"></span>
+          <svg x-show="!loginLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10,17 15,12 10,7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          <span x-text="loginLoading ? 'Authenticating…' : 'Login via Deno'"></span>
+        </button>
+      </div>
+
+      <template x-if="sessionId">
+        <div class="session-panel">
+          <div class="session-row">
+            <span class="session-label">Session ID</span>
+            <span class="session-val" x-text="sessionId.substring(0,18) + '…'"></span>
+          </div>
+          <div class="session-row">
+            <span class="session-label">Username</span>
+            <span class="session-val" x-text="tokenInfo?.username"></span>
+          </div>
+          <div class="session-row">
+            <span class="session-label">Realm roles</span>
+            <span class="session-val" x-text="(tokenInfo?.roles||[]).join(', ')"></span>
+          </div>
+          <div class="session-row">
+            <span class="session-label">Token expires in</span>
+            <span class="session-val countdown" :class="countdownSecs > 30 ? 'valid' : ''" x-text="countdownSecs + 's'"></span>
+          </div>
+          <div class="session-row">
+            <span class="session-label">Token location</span>
+            <span class="session-val" style="color:var(--success)">✓ server-side memory — not sent to browser</span>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ── Steps 2-4 (requires session) ──────────────────────────── -->
+    <template x-if="sessionId">
+      <div style="display:contents">
+
+        <!-- Step 2: Users -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Step 2 — User Management
+            <span class="card-subtitle">realm: enterprise-demo</span>
+            <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Calls GET /admin/realms/enterprise-demo/users. Keycloak's Admin REST API uses the same JWT auth as everything else — the token must have admin role in the master realm to access cross-realm admin endpoints.</span></span>
+          </div>
+
+          <button class="btn btn-primary" @click="listUsers()" :disabled="usersLoading">
+            <span class="spinner" x-show="usersLoading"></span>
+            <svg x-show="!usersLoading" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23,4 23,10 17,10"/><polyline points="1,20 1,14 7,14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span x-text="usersLoading ? 'Loading…' : 'List Users'"></span>
+          </button>
+
+          <div style="margin-top:.875rem">
+            <div class="collapsible-hdr" @click="createUserOpen = !createUserOpen">
+              <span style="display:flex;align-items:center;gap:.35rem">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Create New User
+              </span>
+              <span x-text="createUserOpen ? '▼' : '▶'"></span>
+            </div>
+            <div x-show="createUserOpen" class="collapsible-body">
+              <div class="form-grid">
+                <div class="field"><label>Username</label><input type="text" x-model="newUser.username" placeholder="jane.doe"></div>
+                <div class="field"><label>Email</label><input type="email" x-model="newUser.email" placeholder="jane@example.com"></div>
+                <div class="field"><label>First Name</label><input type="text" x-model="newUser.firstName" placeholder="Jane"></div>
+                <div class="field"><label>Last Name</label><input type="text" x-model="newUser.lastName" placeholder="Doe"></div>
+              </div>
+              <div class="field" style="margin-top:.75rem"><label>Initial Password</label><input type="password" x-model="newUser.password" placeholder="Set initial password"></div>
+              <div style="margin-top:.75rem">
+                <button class="btn btn-primary" @click="createUser()" :disabled="createUserLoading">
+                  <span class="spinner" x-show="createUserLoading"></span>
+                  <span x-text="createUserLoading ? 'Creating…' : 'Create User'"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <template x-if="users.length > 0">
+            <table>
+              <thead><tr><th>Username</th><th>Email</th><th>First</th><th>Last</th><th>Enabled</th><th>Actions</th></tr></thead>
+              <tbody>
+                <template x-for="u in users" :key="u.id">
+                  <tr>
+                    <td x-text="u.username"></td>
+                    <td x-text="u.email || '—'"></td>
+                    <td x-text="u.firstName || '—'"></td>
+                    <td x-text="u.lastName || '—'"></td>
+                    <td :style="{color: u.enabled ? 'var(--success)' : 'var(--text-faint)'}" x-text="u.enabled ? '✓' : '—'"></td>
+                    <td><button class="btn btn-danger" @click="deleteUser(u.id, u.username)">Delete</button></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
+          <p x-show="users.length === 0 && !usersLoading" style="margin-top:.75rem;color:var(--text-muted);font-size:.85rem">No users loaded — click List Users to fetch from Keycloak.</p>
+        </div>
+
+        <!-- Step 3: Groups -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="15" r="3"/><circle cx="7" cy="15" r="3"/><path d="M17 12V7a5 5 0 0 0-10 0v5"/></svg>
+            Step 3 — Group Management
+            <span class="card-subtitle">realm: enterprise-demo</span>
+            <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Groups are organizational units that can have realm roles mapped to them. Users inherit all roles from every group they belong to. Subgroups inherit their parent's role mappings.</span></span>
+          </div>
+
+          <button class="btn btn-primary" @click="listGroups()" :disabled="groupsLoading">
+            <span class="spinner" x-show="groupsLoading"></span>
+            <svg x-show="!groupsLoading" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23,4 23,10 17,10"/><polyline points="1,20 1,14 7,14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span x-text="groupsLoading ? 'Loading…' : 'List Groups'"></span>
+          </button>
+
+          <template x-if="groups.length > 0">
+            <div style="margin-top:.875rem">
+              <template x-for="g in groups" :key="g.id">
+                <div>
+                  <div class="group-card">
+                    <div class="group-header">
+                      <div>
+                        <h4 x-text="g.name"></h4>
+                        <span class="group-path" x-text="g.path"></span>
+                      </div>
+                      <button class="btn btn-secondary" @click="toggleMembers(g.id)">
+                        <span x-text="groupMembers[g.id] !== undefined ? 'Hide Members' : 'List Members'"></span>
+                      </button>
+                    </div>
+                    <div x-show="groupMembers[g.id] !== undefined" class="group-members">
+                      <template x-if="groupMembers[g.id] && groupMembers[g.id].length > 0">
+                        <div>
+                          <template x-for="m in groupMembers[g.id]" :key="m.id">
+                            <div class="member-row">
+                              <strong x-text="m.username"></strong>
+                              <span style="color:var(--text-faint);font-size:.8rem" x-text="m.email ? ' — ' + m.email : ''"></span>
+                            </div>
+                          </template>
+                        </div>
+                      </template>
+                      <p x-show="groupMembers[g.id] && groupMembers[g.id].length === 0" style="color:var(--text-muted);font-size:.85rem">No members</p>
+                    </div>
+                  </div>
+                  <template x-if="g.subGroups && g.subGroups.length > 0">
+                    <div class="subgroup-indent">
+                      <template x-for="sg in g.subGroups" :key="sg.id">
+                        <div class="group-card">
+                          <div class="group-header">
+                            <div>
+                              <h4 x-text="sg.name"></h4>
+                              <span class="group-path" x-text="sg.path"></span>
+                            </div>
+                            <button class="btn btn-secondary" @click="toggleMembers(sg.id)">
+                              <span x-text="groupMembers[sg.id] !== undefined ? 'Hide Members' : 'List Members'"></span>
+                            </button>
+                          </div>
+                          <div x-show="groupMembers[sg.id] !== undefined" class="group-members">
+                            <template x-if="groupMembers[sg.id] && groupMembers[sg.id].length > 0">
+                              <div>
+                                <template x-for="m in groupMembers[sg.id]" :key="m.id">
+                                  <div class="member-row">
+                                    <strong x-text="m.username"></strong>
+                                    <span style="color:var(--text-faint);font-size:.8rem" x-text="m.email ? ' — ' + m.email : ''"></span>
+                                  </div>
+                                </template>
+                              </div>
+                            </template>
+                            <p x-show="groupMembers[sg.id] && groupMembers[sg.id].length === 0" style="color:var(--text-muted);font-size:.85rem">No members</p>
+                          </div>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </template>
+          <p x-show="groups.length === 0 && !groupsLoading" style="margin-top:.75rem;color:var(--text-muted);font-size:.85rem">No groups loaded — click List Groups to fetch from Keycloak.</p>
+        </div>
+
+        <!-- Step 4: Raw API Explorer -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4,17 10,11 4,5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            Step 4 — Raw Admin API Explorer
+            <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Proxied through Deno (/api/explore). Enter any Keycloak Admin API path and the Deno server will forward the request with the admin token attached. Useful for exploring endpoints not covered by the UI above.</span></span>
+          </div>
+          <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.875rem">Send any Admin API request through the Deno proxy. Path is relative to Keycloak root.</p>
+
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:.75rem;align-items:end">
+            <div class="field" style="min-width:100px">
+              <label>Method</label>
+              <select x-model="explorerMethod" style="width:auto">
+                <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Path</label>
+              <input type="text" x-model="explorerPath" placeholder="/admin/realms/enterprise-demo/clients">
+            </div>
+          </div>
+
+          <template x-if="explorerMethod !== 'GET'">
+            <div class="field" style="margin-top:.75rem">
+              <label>Body (JSON)</label>
+              <textarea x-model="explorerBody" placeholder='{"key": "value"}'></textarea>
+            </div>
+          </template>
+
+          <div style="margin-top:.75rem">
+            <button class="btn btn-primary" @click="executeExplorer()" :disabled="explorerLoading">
+              <span class="spinner" x-show="explorerLoading"></span>
+              <svg x-show="!explorerLoading" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,3 19,12 5,21 5,3"/></svg>
+              <span x-text="explorerLoading ? 'Executing…' : 'Execute'"></span>
+            </button>
+          </div>
+
+          <template x-if="explorerResult">
+            <div :class="['explorer-result', explorerResult.ok ? 'ok' : 'bad']">
+              <span :class="['http-status', explorerResult.ok ? 'ok' : 'bad']" x-text="'HTTP ' + explorerResult.status + ' ' + explorerResult.statusText"></span>
+              <span x-text="explorerResult.body"></span>
+            </div>
+          </template>
+        </div>
+
+      </div>
+    </template>
+
+    <!-- ── Setup Guide (always visible) ──────────────────────────── -->
+    <div class="card">
+      <div class="setup-toggle card-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;cursor:pointer" @click="showSetup = !showSetup">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <h2 style="font-size:.9375rem;font-weight:700;flex:1">Keycloak Setup — App 4: Admin REST API</h2>
+        <svg class="chevron" :class="showSetup ? 'open' : ''" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg>
+      </div>
+
+      <div x-show="showSetup" class="setup-body" style="border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem">
+        <div class="setup-warn">
+          ⚠️ App 4 uses the <strong>master realm</strong> only. The admin-api user is created in master. Log in to <a href="http://localhost:8080" style="color:#92400e">http://localhost:8080</a> (admin / admin) and <strong>stay in the master realm</strong>. With the Deno backend, CORS configuration on admin-cli is no longer required.
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 1 — Create <code>admin-api</code> user in the <strong>master</strong> realm</h4>
+          Stay in <strong>master realm</strong> → Users → <strong>Create new user</strong><br>
+          • Username: <code>admin-api</code> &nbsp;|&nbsp; Email: <code>admin-api@demo.local</code> &nbsp;|&nbsp; Email verified: <strong>ON</strong><br>
+          • <strong>Credentials tab</strong> → Set password: <code>AdminApi1234!</code> → Temporary: <strong>OFF</strong><br>
+          • <strong>Role mapping tab</strong> → Assign role → filter by realm roles → assign <strong>admin</strong>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 2 — CORS on admin-cli is not required</h4>
+          Deno calls Keycloak container-to-container on <code>http://keycloak:8080</code> — no browser CORS headers are involved. The previous requirement to set <code>webOrigins: ["*"]</code> on admin-cli is no longer needed.
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 3 — Create the <code>enterprise-demo</code> realm</h4>
+          Realm dropdown → <strong>Create realm</strong> → Name: <code>enterprise-demo</code> → Save<br>
+          The Users and Groups panels query this realm. They return empty results until the realm is populated (see App 5 setup for full group/user/role structure).
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 4 — Test</h4>
+          Click <strong>Login via Deno</strong> with <code>admin-api / AdminApi1234!</code>. You'll see a session ID and token metadata — but no raw token. Click <strong>List Users</strong> and <strong>List Groups</strong> to verify the proxy is working.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /x-data -->
+
+<script>
+function app() {
+  return {
+    loginUsername: 'admin-api',
+    loginPassword: 'AdminApi1234!',
+    loginLoading: false,
+    sessionId: null,
+    tokenInfo: null,
+    countdownSecs: 0,
+    _countdownTimer: null,
+
+    users: [],
+    usersLoading: false,
+    createUserOpen: false,
+    createUserLoading: false,
+    newUser: { username: '', email: '', firstName: '', lastName: '', password: '' },
+
+    groups: [],
+    groupsLoading: false,
+    groupMembers: {},
+
+    explorerPath: '/admin/realms/enterprise-demo/clients',
+    explorerMethod: 'GET',
+    explorerBody: '',
+    explorerResult: null,
+    explorerLoading: false,
+
+    errorMessage: '',
+    successMessage: '',
+    showSetup: true,
+
+    init() {
+      const saved = sessionStorage.getItem('app4_session');
+      if (saved) {
+        try {
+          const { sessionId, tokenInfo } = JSON.parse(saved);
+          this.sessionId = sessionId;
+          this.tokenInfo = tokenInfo;
+          this.startCountdown(new Date(tokenInfo.expiresAt));
+        } catch { sessionStorage.removeItem('app4_session'); }
+      }
+    },
+
+    authHeaders() { return { 'X-Session-Id': this.sessionId, 'Content-Type': 'application/json' }; },
+
+    async apiFetch(path, options = {}) {
+      const resp = await fetch(path, { ...options, headers: { ...this.authHeaders(), ...(options.headers ?? {}) } });
+      if (resp.status === 401) {
+        this.sessionId = null; this.tokenInfo = null;
+        sessionStorage.removeItem('app4_session');
+        throw new Error('Session expired — please log in again.');
+      }
+      return resp;
+    },
+
+    showError(msg)   { this.errorMessage = msg; this.successMessage = ''; },
+    showSuccess(msg) { this.successMessage = msg; this.errorMessage = ''; setTimeout(() => { this.successMessage = ''; }, 5000); },
+
+    startCountdown(expiresAt) {
+      clearInterval(this._countdownTimer);
+      this._countdownTimer = setInterval(() => {
+        this.countdownSecs = Math.max(0, Math.round((expiresAt - Date.now()) / 1000));
+        if (this.countdownSecs === 0) {
+          clearInterval(this._countdownTimer);
+          this.sessionId = null; this.tokenInfo = null;
+          sessionStorage.removeItem('app4_session');
+          this.showError('Session expired — please log in again.');
+        }
+      }, 1000);
+    },
+
+    async login() {
+      this.loginLoading = true; this.errorMessage = '';
+      try {
+        const resp = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: this.loginUsername, password: this.loginPassword }) });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? 'Login failed');
+        this.sessionId = data.sessionId;
+        this.tokenInfo = data.tokenInfo;
+        sessionStorage.setItem('app4_session', JSON.stringify({ sessionId: data.sessionId, tokenInfo: data.tokenInfo }));
+        this.startCountdown(new Date(data.tokenInfo.expiresAt));
+        this.showSuccess('Logged in — token held server-side, session ID returned to browser.');
+        await Promise.all([this.listUsers(), this.listGroups()]);
+      } catch(e) {
+        this.showError('Login failed: ' + e.message);
+      } finally {
+        this.loginLoading = false;
+      }
+    },
+
+    async listUsers() {
+      this.usersLoading = true; this.errorMessage = '';
+      try {
+        const resp = await this.apiFetch('/api/users');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.users = await resp.json();
+      } catch(e) { this.showError('Failed to load users: ' + e.message); }
+      finally { this.usersLoading = false; }
+    },
+
+    async createUser() {
+      if (!this.newUser.username) { this.showError('Username is required'); return; }
+      this.createUserLoading = true; this.errorMessage = '';
+      try {
+        const resp = await this.apiFetch('/api/users', { method: 'POST', body: JSON.stringify(this.newUser) });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? `HTTP ${resp.status}`);
+        this.showSuccess(`User "${this.newUser.username}" created.`);
+        this.newUser = { username: '', email: '', firstName: '', lastName: '', password: '' };
+        this.createUserOpen = false;
+        await this.listUsers();
+      } catch(e) { this.showError('Failed to create user: ' + e.message); }
+      finally { this.createUserLoading = false; }
+    },
+
+    async deleteUser(userId, username) {
+      if (!confirm(`Delete user "${username}"?`)) return;
+      try {
+        const resp = await this.apiFetch(`/api/users/${userId}`, { method: 'DELETE' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.showSuccess(`User "${username}" deleted.`);
+        await this.listUsers();
+      } catch(e) { this.showError('Failed to delete user: ' + e.message); }
+    },
+
+    async listGroups() {
+      this.groupsLoading = true; this.errorMessage = '';
+      try {
+        const resp = await this.apiFetch('/api/groups');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.groups = await resp.json();
+      } catch(e) { this.showError('Failed to load groups: ' + e.message); }
+      finally { this.groupsLoading = false; }
+    },
+
+    async toggleMembers(groupId) {
+      if (this.groupMembers[groupId] !== undefined) {
+        const updated = { ...this.groupMembers };
+        delete updated[groupId];
+        this.groupMembers = updated;
+        return;
+      }
+      try {
+        const resp = await this.apiFetch(`/api/groups/${groupId}/members`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.groupMembers = { ...this.groupMembers, [groupId]: await resp.json() };
+      } catch(e) { this.showError('Failed to load members: ' + e.message); }
+    },
+
+    async executeExplorer() {
+      this.explorerLoading = true; this.explorerResult = null; this.errorMessage = '';
+      try {
+        const resp = await this.apiFetch('/api/explore', { method: 'POST', body: JSON.stringify({ path: this.explorerPath, method: this.explorerMethod, body: this.explorerMethod !== 'GET' ? this.explorerBody : undefined }) });
+        const data = await resp.json();
+        this.explorerResult = { ...data, ok: data.status >= 200 && data.status < 300 };
+      } catch(e) { this.showError('Explorer failed: ' + e.message); }
+      finally { this.explorerLoading = false; }
+    },
+
+    resetSession() {
+      clearInterval(this._countdownTimer);
+      sessionStorage.clear();
+      window.location.reload();
+    }
+  };
+}
+</script>
+</body>
+</html>

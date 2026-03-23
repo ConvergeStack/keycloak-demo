@@ -1,0 +1,330 @@
+{
+  "id": "enterprise-demo",
+  "realm": "enterprise-demo",
+  "displayName": "Enterprise Demo",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionMaxLifespan": 36000,
+  "offlineSessionMaxLifespan": 2592000,
+  "roles": {
+    "realm": [
+      { "id": "role-admin",   "name": "admin",   "composite": false, "clientRole": false },
+      { "id": "role-manager", "name": "manager", "composite": false, "clientRole": false },
+      { "id": "role-viewer",  "name": "viewer",  "composite": false, "clientRole": false }
+    ]
+  },
+  "groups": [
+    {
+      "id": "group-admins",
+      "name": "admins",
+      "path": "/admins",
+      "realmRoles": ["admin", "viewer"],
+      "subGroups": []
+    },
+    {
+      "id": "group-engineering",
+      "name": "engineering",
+      "path": "/engineering",
+      "realmRoles": ["viewer"],
+      "subGroups": [
+        {
+          "id": "group-engineering-backend",
+          "name": "backend",
+          "path": "/engineering/backend",
+          "realmRoles": ["manager"],
+          "subGroups": []
+        },
+        {
+          "id": "group-engineering-frontend",
+          "name": "frontend",
+          "path": "/engineering/frontend",
+          "realmRoles": [],
+          "subGroups": []
+        }
+      ]
+    },
+    {
+      "id": "group-sales",
+      "name": "sales",
+      "path": "/sales",
+      "realmRoles": ["viewer"],
+      "subGroups": []
+    },
+    {
+      "id": "group-operations",
+      "name": "operations",
+      "path": "/operations",
+      "realmRoles": ["viewer"],
+      "subGroups": []
+    }
+  ],
+  "users": [
+    {
+      "id": "user-alice",
+      "username": "alice",
+      "email": "alice@demo.local",
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Demo1234!", "temporary": false }],
+      "groups": ["/admins"]
+    },
+    {
+      "id": "user-bob",
+      "username": "bob",
+      "email": "bob@demo.local",
+      "firstName": "Bob",
+      "lastName": "Backend",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Demo1234!", "temporary": false }],
+      "groups": ["/engineering/backend"]
+    },
+    {
+      "id": "user-carol",
+      "username": "carol",
+      "email": "carol@demo.local",
+      "firstName": "Carol",
+      "lastName": "Frontend",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Demo1234!", "temporary": false }],
+      "groups": ["/engineering/frontend"]
+    },
+    {
+      "id": "user-dave",
+      "username": "dave",
+      "email": "dave@demo.local",
+      "firstName": "Dave",
+      "lastName": "Sales",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Demo1234!", "temporary": false }],
+      "groups": ["/sales"]
+    },
+    {
+      "id": "user-eve",
+      "username": "eve",
+      "email": "eve@demo.local",
+      "firstName": "Eve",
+      "lastName": "Ops",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Demo1234!", "temporary": false }],
+      "groups": ["/operations"]
+    },
+    {
+      "id": "user-admin-api",
+      "username": "admin-api",
+      "email": "admin-api@demo.local",
+      "firstName": "Admin",
+      "lastName": "API",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "AdminApi1234!", "temporary": false }],
+      "realmRoles": ["admin"],
+      "groups": []
+    }
+  ],
+  "clients": [
+    {
+      "id": "client-oidc-web-app",
+      "clientId": "oidc-web-app",
+      "name": "OIDC Web App",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3001/*"],
+      "webOrigins": ["*"],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:3001/*"
+      },
+      "protocolMappers": [
+        {
+          "id": "mapper-oidc-groups",
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "client-pkce-app",
+      "clientId": "oauth2-pkce-app",
+      "name": "OAuth2 PKCE App",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3002/*"],
+      "webOrigins": ["*"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3002/*"
+      },
+      "protocolMappers": [
+        {
+          "id": "mapper-pkce-groups",
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "client-api",
+      "clientId": "api-client",
+      "name": "API Client (M2M)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "api-client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": ["*"]
+    },
+    {
+      "id": "client-saml-web-app",
+      "clientId": "http://localhost:3003/saml",
+      "name": "SAML Web App",
+      "enabled": true,
+      "protocol": "saml",
+      "publicClient": false,
+      "frontchannelLogout": true,
+      "attributes": {
+        "saml.authnstatement": "true",
+        "saml.client.signature": "false",
+        "saml.force.post.binding": "true",
+        "saml.multivalued.roles": "false",
+        "saml.server.signature": "true",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml.signing.certificate": "",
+        "saml_name_id_format": "email",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#"
+      },
+      "redirectUris": ["http://localhost:3003/*"],
+      "adminUrl": "http://localhost:3003/",
+      "baseUrl": "http://localhost:3003/",
+      "protocolMappers": [
+        {
+          "id": "saml-email-mapper",
+          "name": "email",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.nameformat": "Basic",
+            "user.attribute": "email",
+            "attribute.name": "email"
+          }
+        },
+        {
+          "id": "saml-firstname-mapper",
+          "name": "firstName",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.nameformat": "Basic",
+            "user.attribute": "firstName",
+            "attribute.name": "firstName"
+          }
+        },
+        {
+          "id": "saml-lastname-mapper",
+          "name": "lastName",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.nameformat": "Basic",
+            "user.attribute": "lastName",
+            "attribute.name": "lastName"
+          }
+        },
+        {
+          "id": "saml-groups-mapper",
+          "name": "groups",
+          "protocol": "saml",
+          "protocolMapper": "saml-group-idp-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.nameformat": "Basic",
+            "attribute.name": "groups",
+            "single": "false",
+            "full.path": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "client-app5-groups",
+      "clientId": "app5-groups",
+      "name": "Groups Demo App",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3005/*"],
+      "webOrigins": ["*"],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:3005/*"
+      },
+      "protocolMappers": [
+        {
+          "id": "mapper-app5-groups",
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "scopeMappings": [],
+  "clientScopeMappings": {}
+}

@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App 2 — OAuth2 PKCE Flow · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --text-2: #334155; --text-muted: #64748b; --text-faint: #94a3b8;
+      --primary: #3b82f6; --primary-dark: #2563eb; --primary-light: #dbeafe;
+      --success: #10b981; --success-light: #dcfce7;
+      --warning: #f59e0b; --warning-light: #fef3c7;
+      --danger: #ef4444; --danger-light: #fee2e2;
+      --nav-bg: #0f172a; --code-bg: #1e293b; --code-text: #e2e8f0;
+      --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: .9375rem; line-height: 1.6; }
+
+    nav { background: var(--nav-bg); padding: 0 1.5rem; display: flex; align-items: center; gap: .75rem; height: 54px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+    .nav-brand { display: flex; align-items: center; gap: .45rem; color: #fff; font-weight: 700; font-size: .875rem; letter-spacing: .2px; white-space: nowrap; text-decoration: none; flex-shrink: 0; }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: .2rem; flex: 1; overflow-x: auto; }
+    .nav-links a { display: flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 5px; color: #94a3b8; text-decoration: none; font-size: .775rem; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s; }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip { display: flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset { display: flex; align-items: center; gap: .3rem; background: rgba(245,158,11,.14); color: #fbbf24; border: 1px solid rgba(245,158,11,.28); padding: .2rem .6rem; border-radius: 5px; font-size: .75rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    .main { max-width: 1080px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    .tip { position: relative; display: inline-flex; align-items: center; cursor: help; margin-left: 3px; vertical-align: middle; }
+    .tip svg { color: var(--text-faint); width: 13px; height: 13px; transition: color .15s; }
+    .tip:hover svg { color: var(--primary); }
+    .tip-box { display: none; position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%); background: var(--code-bg); color: #cbd5e1; font-size: .775rem; line-height: 1.55; font-weight: 400; padding: .6rem .8rem; border-radius: 6px; min-width: 200px; max-width: 300px; z-index: 400; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+    .tip:hover .tip-box { display: block; }
+    .tip-box::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--code-bg); }
+
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem 1.1rem; border: none; border-radius: 6px; font-size: .875rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-secondary { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border-strong); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-lg { padding: .625rem 1.5rem; font-size: .9375rem; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
+
+    .field { display: flex; flex-direction: column; gap: .3rem; }
+    .field label { font-size: .8rem; font-weight: 700; color: var(--text-2); display: flex; align-items: center; gap: .25rem; }
+    .field input { padding: .45rem .75rem; border: 1px solid var(--border-strong); border-radius: 6px; font-size: .875rem; color: var(--text); background: var(--surface); transition: border-color .15s, box-shadow .15s; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; }
+    .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+    .field .hint { font-size: .75rem; color: var(--text-muted); }
+
+    .alert { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-radius: 6px; font-size: .875rem; }
+    .alert-error  { background: var(--danger-light);  color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success{ background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
+    .alert button  { background: none; border: none; cursor: pointer; font-size: 1.1rem; margin-left: auto; opacity: .55; flex-shrink: 0; }
+
+    /* PKCE Step Visualiser */
+    .pkce-steps { display: flex; flex-direction: column; gap: .75rem; }
+    .pkce-step {
+      display: grid; grid-template-columns: 28px 1fr; gap: .75rem; align-items: flex-start;
+      padding: .9rem 1rem; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      transition: border-color .2s, background .2s;
+    }
+    .pkce-step.done { border-color: var(--success); background: #f0fdf4; }
+    .step-badge {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 800;
+      background: var(--primary-light); color: var(--primary-dark);
+    }
+    .pkce-step.done .step-badge { background: var(--success); color: #fff; }
+    .step-content { min-width: 0; }
+    .step-title { font-size: .875rem; font-weight: 700; color: var(--text); margin-bottom: .2rem; display: flex; align-items: center; }
+    .step-desc { font-size: .8rem; color: var(--text-muted); margin-bottom: .5rem; }
+    .step-value {
+      background: var(--code-bg); color: #94a3b8; border-radius: 5px;
+      padding: .4rem .65rem; font-family: 'SF Mono','Cascadia Code','Monaco',monospace;
+      font-size: .75rem; word-break: break-all; line-height: 1.5;
+    }
+    .step-value.populated { color: var(--code-text); }
+
+    .code-block { background: var(--code-bg); color: var(--code-text); padding: .75rem 1rem; border-radius: 6px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; line-height: 1.6; overflow-x: auto; white-space: pre; }
+
+    .security-callout { background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid var(--success); border-radius: 6px; padding: 1rem; font-size: .875rem; color: #14532d; }
+    .security-callout strong { display: block; margin-bottom: .3rem; color: #166534; }
+
+    .token-box pre { background: var(--code-bg); color: var(--code-text); padding: .75rem; border-radius: 6px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .73rem; line-height: 1.5; max-height: 300px; overflow: auto; margin-top: .5rem; }
+
+    .status-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 12px; font-size: .75rem; font-weight: 700; }
+    .status-pill.loading { background: var(--warning-light); color: #78350f; }
+    .status-pill.success { background: var(--success-light); color: #166534; }
+    .status-pill.error   { background: var(--danger-light);  color: #991b1b; }
+
+    .welcome-banner { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fff; padding: 1.5rem; border-radius: var(--radius); text-align: center; }
+    .welcome-banner h2 { font-size: 1.5rem; margin-bottom: .25rem; }
+    .welcome-banner p { opacity: .9; font-size: .95rem; }
+
+    .setup-toggle { display: flex; align-items: center; gap: .5rem; cursor: pointer; user-select: none; }
+    .chevron { color: var(--text-muted); transition: transform .2s; }
+    .chevron.open { transform: rotate(90deg); }
+    .setup-body { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
+    .setup-step { background: var(--surface-2); border-left: 3px solid var(--primary); border-radius: 0 6px 6px 0; padding: .7rem 1rem; font-size: .85rem; line-height: 1.7; color: var(--text-2); }
+    .setup-step h4 { color: var(--text); font-size: .85rem; font-weight: 700; margin-bottom: .25rem; }
+    .setup-step code { background: #e2e8f0; color: #0f172a; padding: .1rem .35rem; border-radius: 4px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; }
+    .setup-warn { background: var(--warning-light); border-left: 3px solid var(--warning); border-radius: 0 6px 6px 0; padding: .6rem 1rem; font-size: .82rem; color: #78350f; }
+
+    [x-cloak] { display: none !important; }
+    @media (max-width: 600px) { nav { padding: 0 1rem; } .main { padding: 1rem; } }
+  </style>
+</head>
+<body>
+<div x-data="pkceApp()" x-init="init()" x-cloak>
+
+  <!-- ── Navigation ─────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip" :class="isLoggedIn ? 'on' : 'off'">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+        <span x-show="isLoggedIn" x-text="userName"></span>
+        <span x-show="!isLoggedIn">Not signed in</span>
+      </div>
+      <button class="btn-reset" @click="resetSession()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <div class="main">
+
+    <!-- Error -->
+    <div x-show="errorMessage" class="alert alert-error" style="display:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span x-text="errorMessage"></span>
+      <button @click="errorMessage = ''">&#x2715;</button>
+    </div>
+
+    <!-- ── Pre-login ───────────────────────────────────────────── -->
+    <div x-show="!isLoggedIn">
+
+      <!-- PKCE concept card -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          OAuth2 PKCE — Proof Key for Code Exchange
+          <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">RFC 7636. Designed for public clients (SPAs, mobile apps) that cannot securely store a client_secret. Instead of a secret, each login generates a one-time cryptographic challenge.</span></span>
+        </div>
+        <p style="font-size:.875rem;color:var(--text-2);margin-bottom:1rem;line-height:1.7">
+          PKCE eliminates the need for a <strong>client_secret</strong> in public clients by using a dynamically generated
+          <strong>code_verifier</strong>
+          <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">A cryptographically random string (96 bytes, base64url-encoded = 128 chars) generated fresh for every login. Never leaves the browser — stored only in sessionStorage until the token exchange completes.</span></span>
+          and its SHA-256 hash, the <strong>code_challenge</strong>.
+          <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">SHA-256(code_verifier), base64url-encoded. Sent to Keycloak in the authorization request. An attacker who intercepts it cannot reverse it to get the verifier — SHA-256 is one-way.</span></span>
+          An intercepted authorization code is useless without the verifier.
+        </p>
+      </div>
+
+      <!-- Live PKCE Visualiser -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/></svg>
+          Live PKCE Flow Visualiser
+        </div>
+
+        <div class="pkce-steps">
+
+          <!-- Step 1: Generate code_verifier -->
+          <div class="pkce-step" :class="step1.done ? 'done' : ''">
+            <div class="step-badge" x-text="step1.done ? '✓' : '1'"></div>
+            <div class="step-content">
+              <div class="step-title">
+                Generate <code style="background:#e2e8f0;padding:.1rem .3rem;border-radius:3px;font-size:.8rem">code_verifier</code>
+                <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Generated client-side using window.crypto.getRandomValues(). The verifier must be 43–128 characters. We use 96 random bytes → 128 base64url chars for maximum entropy.</span></span>
+              </div>
+              <div class="step-desc">96 cryptographically random bytes → base64url encoded</div>
+              <div class="step-value" :class="step1.verifier ? 'populated' : ''" x-text="step1.verifier ? (step1.verifier.substring(0,60) + '…') : 'Generating…'"></div>
+            </div>
+          </div>
+
+          <!-- Step 2: Compute code_challenge -->
+          <div class="pkce-step" :class="step2.done ? 'done' : ''">
+            <div class="step-badge" x-text="step2.done ? '✓' : '2'"></div>
+            <div class="step-content">
+              <div class="step-title">
+                Compute <code style="background:#e2e8f0;padding:.1rem .3rem;border-radius:3px;font-size:.8rem">code_challenge</code>
+                <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Uses Web Crypto API: crypto.subtle.digest('SHA-256', encoded_verifier). The result is base64url-encoded. Method S256 must be enforced in Keycloak — plain method (no hash) is insecure and should be disabled.</span></span>
+              </div>
+              <div class="step-desc">SHA-256(code_verifier) → base64url &nbsp;·&nbsp; method: S256</div>
+              <div class="step-value" :class="step2.challenge ? 'populated' : ''" x-text="step2.challenge ? (step2.challenge.substring(0,60) + '…') : 'Waiting for step 1…'"></div>
+            </div>
+          </div>
+
+          <!-- Step 3: Authorization redirect -->
+          <div class="pkce-step" :class="step3.done ? 'done' : ''">
+            <div class="step-badge" x-text="step3.done ? '✓' : '3'"></div>
+            <div class="step-content">
+              <div class="step-title">
+                Authorization Request — redirect to Keycloak
+                <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">The code_challenge is included in the URL — it's safe to expose. Keycloak stores it server-side and will verify the matching verifier during the token exchange.</span></span>
+              </div>
+              <div class="step-desc">Browser → Keycloak /auth with code_challenge embedded in URL</div>
+              <div x-show="step3.authUrl" class="step-value populated" style="font-size:.7rem;word-break:break-all;white-space:normal" x-text="step3.authUrl"></div>
+              <div style="margin-top:.6rem" x-show="step3.done && !isLoggedIn">
+                <button class="btn btn-primary" @click="startLogin()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10,17 15,12 10,7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                  Start PKCE Login
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4: Code exchange (hidden until redirect back) -->
+          <div class="pkce-step" :class="step4.done ? 'done' : ''" x-show="step4.done">
+            <div class="step-badge" x-text="step4.done && step4.status === 'success' ? '✓' : '4'"></div>
+            <div class="step-content">
+              <div class="step-title">
+                Token Exchange — POST code + code_verifier
+                <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Keycloak computes SHA-256(received_verifier) and compares it with the stored challenge. Only the original browser can produce the matching verifier — this defeats authorization code interception attacks.</span></span>
+              </div>
+              <div class="step-desc">Browser → Keycloak /token with code + code_verifier (server verifies hash matches challenge)</div>
+              <div class="step-value populated" style="font-size:.75rem">
+                <div>grant_type: authorization_code</div>
+                <div>code: <span x-text="step4.code ? step4.code.substring(0,20) + '…' : ''"></span></div>
+                <div>client_id: <span x-text="clientId"></span></div>
+                <div>code_verifier: <span x-text="step4.verifier ? step4.verifier.substring(0,20) + '…' : ''"></span></div>
+              </div>
+              <div style="margin-top:.4rem">
+                <span class="status-pill" :class="step4.status" x-show="step4.status">
+                  <span x-show="step4.status === 'loading'">Exchanging…</span>
+                  <span x-show="step4.status === 'success'">✓ Success</span>
+                  <span x-show="step4.status === 'error'" x-text="'Failed: ' + step4.error"></span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 5: Tokens received -->
+          <div class="pkce-step" :class="step5.done ? 'done' : ''" x-show="step5.done">
+            <div class="step-badge">✓</div>
+            <div class="step-content">
+              <div class="step-title">Tokens Received — Access Token payload</div>
+              <div class="step-desc">Decoded JWT — includes realm_access.roles, groups, sub</div>
+              <div class="token-box" x-show="step5.tokenPayload">
+                <pre x-text="JSON.stringify(step5.tokenPayload, null, 2)"></pre>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Config card -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Client Configuration
+        </div>
+        <div style="max-width:420px">
+          <div class="field">
+            <label>
+              Client ID
+              <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Must match exactly what's registered in Keycloak. For PKCE, the client must have Client Authentication OFF and PKCE Code Challenge Method set to S256 in Advanced settings.</span></span>
+            </label>
+            <input type="text" x-model="clientId" placeholder="oauth2-pkce-app">
+            <span class="hint">Changing this will regenerate the authorization URL above</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /pre-login -->
+
+    <!-- ── Post-login ─────────────────────────────────────────────── -->
+    <div x-show="isLoggedIn" style="display:none">
+      <div class="welcome-banner">
+        <h2>Welcome, <span x-text="userName"></span>!</h2>
+        <p>Authenticated via OAuth2 PKCE (RFC 7636) — all 5 steps completed</p>
+      </div>
+
+      <div class="card" style="margin-top:1.25rem">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          PKCE Flow — Completed
+        </div>
+        <div class="pkce-steps">
+          <div class="pkce-step done"><div class="step-badge">✓</div><div class="step-content"><div class="step-title">code_verifier generated</div><div class="step-value populated" x-text="step1.verifier ? (step1.verifier.substring(0,60) + '…') : ''"></div></div></div>
+          <div class="pkce-step done"><div class="step-badge">✓</div><div class="step-content"><div class="step-title">code_challenge computed (SHA-256)</div><div class="step-value populated" x-text="step2.challenge ? (step2.challenge.substring(0,60) + '…') : ''"></div></div></div>
+          <div class="pkce-step done"><div class="step-badge">✓</div><div class="step-content"><div class="step-title">Authorization request sent to Keycloak with code_challenge</div></div></div>
+          <div class="pkce-step done"><div class="step-badge">✓</div><div class="step-content"><div class="step-title">Authorization code exchanged — Keycloak verified SHA-256(verifier) === stored challenge</div></div></div>
+          <div class="pkce-step done"><div class="step-badge">✓</div><div class="step-content"><div class="step-title">Access Token and ID Token received</div></div></div>
+        </div>
+
+        <div class="security-callout" style="margin-top:1rem">
+          <strong>Why PKCE is secure for public clients</strong>
+          The <code style="background:rgba(0,0,0,.1);padding:.1rem .3rem;border-radius:3px;font-size:.8rem">code_verifier</code> never leaves the browser and is never transmitted to Keycloak — only its SHA-256 hash is. An attacker who intercepts the authorization code cannot complete the exchange without the original verifier. This defeats code interception attacks entirely without requiring a client secret.
+        </div>
+
+        <div class="token-box" style="margin-top:1rem">
+          <div style="font-size:.8rem;font-weight:700;color:var(--text-muted);margin-bottom:.25rem">Decoded Access Token</div>
+          <pre x-text="JSON.stringify(decodedToken, null, 2)"></pre>
+        </div>
+
+        <div style="margin-top:1rem">
+          <button class="btn btn-danger" @click="logout()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Logout
+          </button>
+        </div>
+      </div>
+    </div><!-- /post-login -->
+
+    <!-- ── Setup Guide (always visible) ──────────────────────────── -->
+    <div class="card">
+      <div class="setup-toggle card-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;cursor:pointer" @click="showSetup = !showSetup">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <h2 style="font-size:.9375rem;font-weight:700;flex:1">Keycloak Setup — App 2: OAuth2 PKCE</h2>
+        <svg class="chevron" :class="showSetup ? 'open' : ''" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg>
+      </div>
+
+      <div x-show="showSetup" class="setup-body" style="border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem">
+        <div class="setup-warn">
+          ⚠️ All steps are in the <strong>enterprise-demo</strong> realm. Log in to <a href="http://localhost:8080" style="color:#92400e">http://localhost:8080</a> (admin / admin) and switch realms.
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 1 — Create the <code>enterprise-demo</code> realm (if not yet done)</h4>
+          Realm dropdown → <strong>Create realm</strong> → Name: <code>enterprise-demo</code> → Enable → Create. Also create realm roles <code>admin</code>, <code>manager</code>, <code>viewer</code> (see App 1 setup for full group/user structure).
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 2 — Create client <code>oauth2-pkce-app</code></h4>
+          Clients → <strong>Create client</strong><br>
+          • Client ID: <code>oauth2-pkce-app</code> &nbsp;|&nbsp; Client type: <strong>OpenID Connect</strong><br>
+          • Capability config: Client authentication <strong>OFF</strong>, Standard flow <strong>ON</strong>, Direct access grants <strong>OFF</strong><br>
+          • Login settings: Valid redirect URIs: <code>http://localhost:3002/*</code> &nbsp;|&nbsp; Web Origins: <code>*</code><br>
+          • <strong>Advanced tab</strong> → "Proof Key for Code Exchange Code Challenge Method" → <strong>S256</strong><br>
+          <span style="color:var(--danger);font-weight:600">S256 enforcement is mandatory — without it Keycloak accepts requests without PKCE, defeating the security model.</span>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 3 — Add Group Membership mapper</h4>
+          Clients → oauth2-pkce-app → <strong>Client scopes</strong> tab → click <code>oauth2-pkce-app-dedicated</code> → <strong>Add mapper</strong> → By configuration → <strong>Group Membership</strong><br>
+          • Name: <code>groups</code> &nbsp;|&nbsp; Token Claim Name: <code>groups</code> &nbsp;|&nbsp; Full group path: <strong>ON</strong> &nbsp;|&nbsp; Add to ID token: <strong>ON</strong> &nbsp;|&nbsp; Add to access token: <strong>ON</strong>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 4 — Create test users (password <code>Demo1234!</code>)</h4>
+          alice (/admins) &nbsp;·&nbsp; bob (/engineering/backend) &nbsp;·&nbsp; carol (/engineering/frontend) &nbsp;·&nbsp; dave (/sales) &nbsp;·&nbsp; eve (/operations)<br>
+          Each: Credentials → Set password → Temporary: <strong>OFF</strong> → Groups → Join group
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 5 — Verify PKCE enforcement</h4>
+          The step visualiser above shows all 5 PKCE steps live. If you see "Code mismatch", click <strong>Reset</strong> in the nav to clear stale sessionStorage state and try again. This clears the saved <code>pkce_verifier</code> so a fresh one is generated.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /x-data -->
+
+<script>
+function pkceApp() {
+  return {
+    isLoggedIn: false,
+    userName: '',
+    errorMessage: '',
+    decodedToken: null,
+    showSetup: true,
+    clientId: 'oauth2-pkce-app',
+
+    step1: { verifier: '', done: false },
+    step2: { challenge: '', done: false },
+    step3: { authUrl: '', done: false },
+    step4: { code: '', verifier: '', status: '', error: '', done: false },
+    step5: { tokenPayload: null, done: false },
+
+    decodeJwt(token) {
+      try { return JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }
+      catch(e) { throw new Error('Failed to decode JWT: ' + e.message); }
+    },
+
+    base64urlEncode(buffer) {
+      return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+    },
+
+    generateCodeVerifier() {
+      const arr = new Uint8Array(96);
+      window.crypto.getRandomValues(arr);
+      return this.base64urlEncode(arr);
+    },
+
+    async computeCodeChallenge(verifier) {
+      const hash = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      return this.base64urlEncode(hash);
+    },
+
+    async init() {
+      try {
+        // IMPORTANT: Check for callback FIRST before generating a new verifier.
+        // Generating first would overwrite sessionStorage and cause "Code mismatch".
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+
+        if (code) {
+          const savedVerifier = sessionStorage.getItem('pkce_verifier');
+          history.replaceState({}, '', '/');
+          if (savedVerifier) {
+            this.step1.verifier = savedVerifier;
+            this.step1.done = true;
+            this.step2.challenge = await this.computeCodeChallenge(savedVerifier);
+            this.step2.done = true;
+            this.step3.done = true;
+          }
+          await this.exchangeCode(code, savedVerifier);
+        } else {
+          this.step1.verifier = this.generateCodeVerifier();
+          sessionStorage.setItem('pkce_verifier', this.step1.verifier);
+          this.step1.done = true;
+          this.step2.challenge = await this.computeCodeChallenge(this.step1.verifier);
+          this.step2.done = true;
+          const state = Math.random().toString(36).slice(2);
+          this.step3.authUrl =
+            'http://localhost:8080/realms/enterprise-demo/protocol/openid-connect/auth?' +
+            'response_type=code&client_id=' + encodeURIComponent(this.clientId) +
+            '&redirect_uri=' + encodeURIComponent('http://localhost:3002/') +
+            '&scope=openid%20profile%20email' +
+            '&code_challenge=' + this.step2.challenge +
+            '&code_challenge_method=S256&state=' + state;
+          this.step3.done = true;
+        }
+      } catch(e) {
+        this.errorMessage = 'Initialization error: ' + e.message;
+      }
+    },
+
+    startLogin() {
+      sessionStorage.setItem('pkce_verifier', this.step1.verifier);
+      window.location.href = this.step3.authUrl;
+    },
+
+    async exchangeCode(code, verifier) {
+      try {
+        this.step4.code = code;
+        this.step4.verifier = verifier;
+        this.step4.status = 'loading';
+        this.step4.done = true;
+
+        const res = await fetch('http://localhost:8080/realms/enterprise-demo/protocol/openid-connect/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ grant_type: 'authorization_code', client_id: this.clientId, code, redirect_uri: 'http://localhost:3002/', code_verifier: verifier })
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error_description || 'Token exchange failed');
+        }
+
+        const data = await res.json();
+        this.step4.status = 'success';
+        const decoded = this.decodeJwt(data.access_token);
+        this.step5.tokenPayload = decoded;
+        this.step5.done = true;
+        this.decodedToken = decoded;
+        this.userName = decoded.preferred_username || decoded.email || 'User';
+        this.isLoggedIn = true;
+        sessionStorage.setItem('access_token', data.access_token);
+      } catch(e) {
+        this.step4.status = 'error';
+        this.step4.error = e.message;
+        this.errorMessage = 'Token exchange failed: ' + e.message;
+      }
+    },
+
+    logout() {
+      sessionStorage.removeItem('pkce_verifier');
+      sessionStorage.removeItem('access_token');
+      this.isLoggedIn = false;
+      this.userName = '';
+      this.decodedToken = null;
+      window.location.href = '/';
+    },
+
+    resetSession() {
+      sessionStorage.clear();
+      window.location.href = '/';
+    }
+  };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Node.js (App 3 — SAML backend)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Deno (App 4)
+.deno/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Keycloak realm export
+# Generated artefact — uncomment to exclude if you don't want to track it:
+# keycloak/realm-export.json

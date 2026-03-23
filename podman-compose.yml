@@ -1,0 +1,121 @@
+version: "3.8"
+
+networks:
+  keycloak-net:
+    driver: bridge
+
+services:
+
+  # ── Keycloak (production mode, external Postgres on host) ─────────────────
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5.6
+    command:
+      - start
+      - --http-enabled=true
+      - --hostname-strict=false
+      # Tells Keycloak its own public hostname so it can correctly compute
+      # allowed origins for CORS. Without this, KC cannot determine the
+      # origin and returns 403 for cross-origin requests from the demo apps.
+      - --hostname=localhost
+    environment:
+      KC_DB:                       postgres
+      # host.containers.internal resolves to the Podman host machine
+      KC_DB_URL:                   jdbc:postgresql://host.containers.internal:5432/keycloak-demo
+      KC_DB_USERNAME:              postgres
+      KC_DB_PASSWORD:              postgres
+      # KC 26: KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD are deprecated;
+      # use KC_BOOTSTRAP_ADMIN_USERNAME / KC_BOOTSTRAP_ADMIN_PASSWORD instead.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT:                "8080"
+      KC_HEALTH_ENABLED:           "true"
+    extra_hosts:
+      # Allows the container to reach services on the host machine
+      - "host.containers.internal:host-gateway"
+    ports:
+      - "8080:8080"
+    networks:
+      - keycloak-net
+    healthcheck:
+      # Uses bash /dev/tcp — no curl/wget needed in the ubi9-minimal image
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 2>/dev/null && echo -e 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && timeout 3 cat <&3 | grep -q 'UP' && exec 3>&-"]
+      start_period: 60s
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+  # ── App 1: OIDC Authorization Code Flow ────────────────────────────────────
+  app1-oidc:
+    build: ./app1-oidc
+    ports:
+      - "3001:80"
+    networks:
+      - keycloak-net
+    depends_on:
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./app1-oidc/webapp:/usr/share/nginx/html
+
+  # ── App 2: OAuth2 PKCE Flow ────────────────────────────────────────────────
+  app2-pkce:
+    build: ./app2-pkce
+    ports:
+      - "3002:80"
+    networks:
+      - keycloak-net
+    depends_on:
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./app2-pkce/webapp:/usr/share/nginx/html
+
+  # ── App 3: SAML 2.0 (Node.js/Express backend) ─────────────────────────────
+  # index.html is volume-mounted for live browser refresh on edits.
+  # server.js changes require a container restart: podman-compose restart app3-saml
+  app3-saml:
+    build: ./app3-saml
+    ports:
+      - "3003:3003"
+    networks:
+      - keycloak-net
+    depends_on:
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./app3-saml/index.html:/app/index.html
+
+  # ── App 4: Admin REST API CRUD Demo (Deno backend) ────────────────────────
+  # Deno listens on :3004 internally; port mapping is now 3004:3004.
+  # KEYCLOAK_URL uses the container service name — Deno calls Keycloak
+  # server-to-server so no CORS config on admin-cli is needed.
+  #
+  # index.html and style.css are volume-mounted for instant browser-refresh
+  # during development. server.ts changes still require a container restart.
+  app4-admin-api:
+    build: ./app4-admin-api
+    ports:
+      - "3004:3004"
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+    networks:
+      - keycloak-net
+    depends_on:
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./app4-admin-api/index.html:/app/index.html
+      - ./app4-admin-api/style.css:/app/style.css
+
+  # ── App 5: Group-Based Access Control Demo ────────────────────────────────
+  app5-groups:
+    build: ./app5-groups
+    ports:
+      - "3005:80"
+    networks:
+      - keycloak-net
+    depends_on:
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./app5-groups/webapp:/usr/share/nginx/html

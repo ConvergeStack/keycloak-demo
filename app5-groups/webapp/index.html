@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keycloak POC — App 5: Group-Based RBAC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    /* ── Design tokens ─────────────────────────────────────────────────── */
+    :root {
+      --bg:           #f1f5f9;
+      --surface:      #ffffff;
+      --surface-2:    #f8fafc;
+      --border:       #e2e8f0;
+      --border-strong:#cbd5e1;
+      --text:         #0f172a;
+      --text-2:       #334155;
+      --text-muted:   #64748b;
+      --text-faint:   #94a3b8;
+      --primary:      #3b82f6;
+      --primary-dark: #2563eb;
+      --primary-light:#dbeafe;
+      --success:      #10b981;
+      --warning:      #f59e0b;
+      --danger:       #ef4444;
+      --nav-bg:       #0f172a;
+      --code-bg:      #1e293b;
+      --code-text:    #e2e8f0;
+      --radius:       8px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [x-cloak] { display: none !important; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9375rem;
+      line-height: 1.6;
+    }
+
+    /* ── Navigation ────────────────────────────────────────────────────── */
+    nav {
+      background: var(--nav-bg);
+      height: 54px;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: 0 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: 0 1px 0 rgba(255,255,255,.05);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      color: #fff;
+      font-weight: 700;
+      font-size: .875rem;
+      letter-spacing: .2px;
+      white-space: nowrap;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep {
+      width: 1px;
+      height: 22px;
+      background: rgba(255,255,255,.1);
+      flex-shrink: 0;
+    }
+    .nav-links {
+      display: flex;
+      gap: .2rem;
+      flex: 1;
+      overflow-x: auto;
+    }
+    .nav-links a {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: .775rem;
+      font-weight: 500;
+      padding: .3rem .65rem;
+      border-radius: 5px;
+      transition: color .15s, background .15s;
+      white-space: nowrap;
+    }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      font-size: .75rem;
+      padding: .2rem .65rem;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset {
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+      background: rgba(245,158,11,.14);
+      color: #fbbf24;
+      border: 1px solid rgba(245,158,11,.28);
+      padding: .2rem .6rem;
+      border-radius: 5px;
+      font-size: .75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 24px 60px;
+    }
+
+    /* ── Cards ─────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    /* ── Buttons ───────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+      text-decoration: none;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+    .btn-danger  { background: var(--danger); color: #fff; }
+    .btn-danger:hover  { background: #dc2626; }
+
+    /* ── Spinner ───────────────────────────────────────────────────────── */
+    .spinner {
+      width: 15px; height: 15px;
+      border: 2px solid rgba(255,255,255,.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Tooltips ──────────────────────────────────────────────────────── */
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: help;
+      color: var(--text-muted);
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+    .tip svg { width: 14px; height: 14px; }
+    .tip-box {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 400;
+      line-height: 1.55;
+      padding: 10px 13px;
+      border-radius: 6px;
+      width: 280px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+      z-index: 999;
+      pointer-events: none;
+      white-space: normal;
+    }
+    .tip-box::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #0f172a;
+    }
+    .tip:hover .tip-box { display: block; }
+
+    /* ── Code / pre ────────────────────────────────────────────────────── */
+    code {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12.5px;
+      color: #be185d;
+    }
+    pre.code-block {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 16px 20px;
+      border-radius: 6px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.7;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    pre.code-block .cm { color: #64748b; }
+    pre.code-block .kw { color: #7dd3fc; }
+    pre.code-block .st { color: #86efac; }
+    pre.code-block .nu { color: #fca5a5; }
+
+    /* ── Badges ────────────────────────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 2px 3px 2px 0;
+    }
+    .badge-admin   { background: #fee2e2; color: #991b1b; }
+    .badge-manager { background: #fed7aa; color: #92400e; }
+    .badge-viewer  { background: #dbeafe; color: #1e40af; }
+    .badge-group   { background: #ede9fe; color: #5b21b6; }
+    .badge-default { background: var(--border); color: var(--text-2); }
+
+    /* ── Section label ─────────────────────────────────────────────────── */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    /* ── Info box ──────────────────────────────────────────────────────── */
+    .info-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 20px;
+    }
+    .info-box h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e40af;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .info-box p { color: #1d4ed8; font-size: 14px; line-height: 1.6; }
+    .info-box p + p { margin-top: 6px; }
+
+    /* ── Flow steps ────────────────────────────────────────────────────── */
+    .flow-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .flow-step {
+      display: flex;
+      gap: 13px;
+      align-items: flex-start;
+    }
+    .flow-step .step-num {
+      flex-shrink: 0;
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .flow-step .step-body {
+      flex: 1;
+      font-size: 13.5px;
+      color: var(--text-2);
+      line-height: 1.55;
+    }
+    .flow-step .step-body strong { color: var(--text); }
+
+    /* ── Client config input ───────────────────────────────────────────── */
+    .config-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+    .config-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .config-field input {
+      padding: 8px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      color: var(--text);
+      background: var(--surface-2);
+      width: 100%;
+      max-width: 340px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .config-field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+    }
+    .config-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* ── Identity card (post-login) ────────────────────────────────────── */
+    .identity-card {
+      background: linear-gradient(135deg, #1d4ed8 0%, #7c3aed 100%);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      color: #fff;
+    }
+    .identity-card .id-name {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .identity-card .id-email {
+      font-size: 13.5px;
+      opacity: .8;
+      margin-bottom: 14px;
+    }
+    .identity-card .id-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .identity-card .id-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      opacity: .65;
+      margin-right: 4px;
+      font-weight: 600;
+    }
+    .identity-card .badge-admin   { background: rgba(254,226,226,.25); color: #fecaca; border: 1px solid rgba(254,202,202,.3); }
+    .identity-card .badge-manager { background: rgba(253,215,170,.25); color: #fed7aa; border: 1px solid rgba(253,215,170,.3); }
+    .identity-card .badge-viewer  { background: rgba(219,234,254,.25); color: #bfdbfe; border: 1px solid rgba(191,219,254,.3); }
+    .identity-card .badge-group   { background: rgba(237,233,254,.2);  color: #ddd6fe; border: 1px solid rgba(221,214,254,.3); }
+    .identity-card .badge-default { background: rgba(255,255,255,.15); color: #f1f5f9; border: 1px solid rgba(255,255,255,.2); }
+
+    /* ── Permission matrix table ───────────────────────────────────────── */
+    .perm-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .perm-table th {
+      background: var(--surface-2);
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--text-muted);
+      border-bottom: 2px solid var(--border);
+    }
+    .perm-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: middle; }
+    .perm-table tr:last-child td { border-bottom: none; }
+    .perm-table tr.row-allowed { background: #f0fdf4; }
+    .perm-table tr.row-allowed td:first-child { font-weight: 600; color: var(--text); }
+    .perm-cell { text-align: center; }
+    .perm-yes { color: #16a34a; font-size: 16px; font-weight: 700; }
+    .perm-no  { color: var(--text-faint); font-size: 14px; }
+    .perm-you { background: #dcfce7; }
+    .perm-na  { background: var(--surface-2); }
+    .feature-col { min-width: 200px; }
+    .req-roles { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-weight: 400; }
+
+    /* ── Protected resource panels ─────────────────────────────────────── */
+    .panels-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 6px;
+    }
+    @media (max-width: 900px) { .panels-grid { grid-template-columns: 1fr; } }
+    .res-panel {
+      border-radius: var(--radius);
+      padding: 20px;
+      border: 2px solid;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 130px;
+      justify-content: center;
+    }
+    .res-panel.allowed {
+      border-color: var(--success);
+      background: #f0fdf4;
+    }
+    .res-panel.denied {
+      border-color: #fca5a5;
+      background: #fef2f2;
+    }
+    .res-panel-icon { font-size: 22px; }
+    .res-panel-title {
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .res-panel.allowed .res-panel-title { color: #166534; }
+    .res-panel.denied  .res-panel-title { color: #991b1b; }
+    .res-panel-desc {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .res-panel.allowed .res-panel-desc { color: #15803d; }
+    .res-panel.denied  .res-panel-desc { color: #dc2626; }
+    .res-status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .res-panel.allowed .res-status-chip { color: #16a34a; }
+    .res-panel.denied  .res-status-chip { color: #ef4444; }
+
+    /* ── Group hierarchy tree ──────────────────────────────────────────── */
+    .group-tree {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 13px;
+      line-height: 2;
+      color: var(--text-2);
+    }
+    .tree-root { font-weight: 600; color: var(--text); }
+    .tree-child { margin-left: 24px; }
+    .tree-grandchild { margin-left: 48px; }
+    .you-badge {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 10px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .tree-roles {
+      display: inline-block;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    /* ── Token panel ───────────────────────────────────────────────────── */
+    .token-block {
+      background: var(--code-bg);
+      border-radius: 6px;
+      padding: 16px 18px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+      color: var(--code-text);
+      overflow-x: auto;
+      line-height: 1.7;
+      max-height: 340px;
+      overflow-y: auto;
+    }
+
+    /* ── Setup guide ───────────────────────────────────────────────────── */
+    .setup-toggle {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .setup-toggle:hover .card-title { color: var(--primary); }
+    .setup-chevron { color: var(--text-muted); transition: transform .2s; }
+    .setup-chevron.open { transform: rotate(90deg); }
+    .setup-warn {
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      border-left: 4px solid var(--warning);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #92400e;
+      margin-bottom: 14px;
+    }
+    .setup-step {
+      background: var(--surface-2);
+      border-left: 3px solid var(--primary);
+      border-radius: 0 6px 6px 0;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      line-height: 1.7;
+    }
+    .setup-step h4 { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .setup-step ul { margin-left: 20px; color: var(--text-2); }
+
+    /* ── Misc ──────────────────────────────────────────────────────────── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+    .callout-box {
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      margin-bottom: 20px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .callout-box.purple {
+      background: #faf5ff;
+      border: 1px solid #e9d5ff;
+      border-left: 4px solid #a855f7;
+      color: #581c87;
+    }
+    .callout-box.purple strong { color: #6b21a8; }
+    .callout-box svg { flex-shrink: 0; margin-top: 1px; }
+
+    .accounts-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .accounts-table th {
+      background: var(--surface-2);
+      padding: 9px 12px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      border-bottom: 2px solid var(--border);
+    }
+    .accounts-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); }
+    .accounts-table tr:last-child td { border-bottom: none; }
+    .accounts-table tr:hover { background: var(--surface-2); }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; }
+  </style>
+</head>
+<body>
+<div x-data="app()" x-init="init()" x-cloak>
+
+  <!-- ── Navigation ───────────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip" :class="isLoggedIn ? 'on' : 'off'">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <template x-if="isLoggedIn"><path d="M9 12l2 2 4-4"/></template>
+        </svg>
+        <span x-show="isLoggedIn" x-text="user?.name || 'Authenticated'"></span>
+        <span x-show="!isLoggedIn">Not signed in</span>
+      </div>
+      <button class="btn-reset" @click="resetSession()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <!-- ════════════════════ PRE-LOGIN VIEW ════════════════════ -->
+    <template x-if="!isLoggedIn">
+      <div>
+        <!-- Concept explainer -->
+        <div class="info-box">
+          <h3>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Group-Based Role Inheritance (RBAC)
+            <span class="tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span class="tip-box">RBAC (Role-Based Access Control) is a model where permissions are tied to roles, not users directly. In Keycloak, groups act as role containers — assigning a user to a group automatically grants them all roles that group has, including inherited roles from parent groups.</span>
+            </span>
+          </h3>
+          <p>This app demonstrates how Keycloak's <strong>group hierarchy</strong> maps to realm roles, and how those roles drive access control decisions in the front end — using the same OIDC Authorization Code Flow as App 1, but with group membership and realm role claims included in the token.</p>
+          <p>After login, the JWT Access Token carries both a <code>groups</code> claim (from a custom mapper) and a <code>realm_access.roles</code> array. The frontend evaluates those claims client-side to show or hide protected resources.</p>
+        </div>
+
+        <div class="two-col">
+          <!-- How it works -->
+          <div class="card">
+            <div class="card-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              How Role Inheritance Works
+            </div>
+            <div class="flow-steps">
+              <div class="flow-step">
+                <div class="step-num">1</div>
+                <div class="step-body">
+                  <strong>User → Group</strong>: User is assigned to a Keycloak group (e.g. <code>/engineering/backend</code>).
+                  <span class="tip">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span class="tip-box">Groups can be nested. A user in /engineering/backend inherits role mappings from both /engineering/backend AND the parent /engineering group. Keycloak resolves this transitively at token issuance time.</span>
+                  </span>
+                </div>
+              </div>
+              <div class="flow-step">
+                <div class="step-num">2</div>
+                <div class="step-body">
+                  <strong>Group → Realm Roles</strong>: Each group has realm roles assigned via Role Mapping. Parent group roles are inherited by sub-groups.
+                  <span class="tip">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span class="tip-box">In this demo: /engineering has the "viewer" role. /engineering/backend adds "manager". So bob (in /engineering/backend) effectively has both "viewer" AND "manager" — inherited + directly assigned.</span>
+                  </span>
+                </div>
+              </div>
+              <div class="flow-step">
+                <div class="step-num">3</div>
+                <div class="step-body">
+                  <strong>Login → JWT</strong>: During OIDC login, Keycloak embeds the user's effective roles in <code>realm_access.roles</code> and the group paths in a custom <code>groups</code> claim.
+                </div>
+              </div>
+              <div class="flow-step">
+                <div class="step-num">4</div>
+                <div class="step-body">
+                  <strong>Client evaluates token</strong>: The frontend decodes the JWT and checks roles to gate access. <em>No server roundtrip needed for authorization.</em>
+                  <span class="tip">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span class="tip-box">JWT access tokens are self-contained and cryptographically signed. Any service that trusts Keycloak's public key can verify and extract role claims without calling back to Keycloak — enabling stateless, distributed authorization.</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Test accounts -->
+          <div class="card">
+            <div class="card-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Test Accounts — try different roles
+            </div>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">All passwords: <code>Demo1234!</code> — each user has different effective roles via group membership.</p>
+            <table class="accounts-table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Group</th>
+                  <th>Effective Roles</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">alice</td>
+                  <td class="mono">/admins</td>
+                  <td><span class="badge badge-admin">admin</span> <span class="badge badge-viewer">viewer</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">bob</td>
+                  <td class="mono">/engineering/backend</td>
+                  <td><span class="badge badge-manager">manager</span> <span class="badge badge-viewer">viewer</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">carol</td>
+                  <td class="mono">/engineering/frontend</td>
+                  <td><span class="badge badge-viewer">viewer</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">dave</td>
+                  <td class="mono">/sales</td>
+                  <td><span class="badge badge-viewer">viewer</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">eve</td>
+                  <td class="mono">/operations</td>
+                  <td><span class="badge badge-viewer">viewer</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Client config + auth URL preview -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+            Client Configuration
+          </div>
+          <div class="config-field">
+            <label>
+              Client ID
+              <span class="tip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span class="tip-box">The Client ID identifies this application in Keycloak. It must match exactly what you registered under Clients → app5-groups in the enterprise-demo realm. It is sent as a plain query parameter in the authorization URL (not a secret).</span>
+              </span>
+            </label>
+            <input type="text" x-model="clientId" placeholder="app5-groups" />
+            <p class="config-hint">Pre-filled with the default registered client. Edit if you registered a different client ID.</p>
+          </div>
+          <div class="section-label" style="margin-top:14px;">Authorization Request URL</div>
+          <pre class="code-block" x-text="buildAuthUrl()"></pre>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-top:8px;">The <code>state</code> parameter is generated fresh on each login click — it's a CSRF nonce stored in <code>sessionStorage</code> and verified when Keycloak redirects back.</p>
+        </div>
+
+        <!-- Login button -->
+        <div style="display:flex; justify-content:center; margin: 24px 0;">
+          <button class="btn btn-primary" @click="login()" :disabled="isLoggingIn" style="padding:12px 32px; font-size:15px;">
+            <span x-show="isLoggingIn" class="spinner"></span>
+            <svg x-show="!isLoggingIn" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            <span x-text="isLoggingIn ? 'Redirecting to Keycloak…' : 'Login with Keycloak'"></span>
+          </button>
+        </div>
+      </div>
+    </template>
+
+    <!-- ════════════════════ POST-LOGIN VIEW ════════════════════ -->
+    <template x-if="isLoggedIn">
+      <div>
+        <!-- Identity card -->
+        <div class="identity-card">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+            <div>
+              <div class="id-name" x-text="user?.name || 'User'"></div>
+              <div class="id-email" x-text="user?.email || ''"></div>
+              <div class="id-row">
+                <span class="id-label">Groups</span>
+                <template x-for="g in user?.groups || []" :key="g">
+                  <span class="badge badge-group" x-text="g"></span>
+                </template>
+                <span x-show="!user?.groups?.length" style="font-size:13px; opacity:.6;">None in token — check Group Membership mapper</span>
+              </div>
+              <div class="id-row">
+                <span class="id-label">Effective Roles</span>
+                <template x-for="r in userAppRoles()" :key="r">
+                  <span :class="['badge', getBadgeClass(r)]" x-text="r"></span>
+                </template>
+              </div>
+            </div>
+            <button class="btn btn-danger" @click="logout()" style="align-self:flex-end;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              Logout
+            </button>
+          </div>
+        </div>
+
+        <!-- Permission matrix -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+            Permission Matrix
+            <span class="tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span class="tip-box">This matrix is evaluated entirely client-side using the roles extracted from your JWT Access Token. Rows highlighted in green indicate features you can access. In production, you'd also enforce these checks server-side — never trust client-side-only authorization for sensitive operations.</span>
+            </span>
+          </div>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Green rows = accessible with your current roles. Your column is highlighted.</p>
+          <table class="perm-table">
+            <thead>
+              <tr>
+                <th class="feature-col">Feature / Action</th>
+                <th :class="['perm-cell', hasRole('admin')   ? 'perm-you' : '']">admin</th>
+                <th :class="['perm-cell', hasRole('manager') ? 'perm-you' : '']">manager</th>
+                <th :class="['perm-cell', hasRole('viewer')  ? 'perm-you' : '']">viewer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="feat in permissions" :key="feat.name">
+                <tr :class="canAccess(feat) ? 'row-allowed' : ''">
+                  <td class="feature-col">
+                    <div x-text="feat.name"></div>
+                    <div class="req-roles">requires: <span x-text="feat.roles.join(', ')"></span></div>
+                  </td>
+                  <td :class="['perm-cell', hasRole('admin')   ? 'perm-you' : 'perm-na']">
+                    <span :class="feat.roles.includes('admin')   ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('admin')   ? '✓' : '—'"></span>
+                  </td>
+                  <td :class="['perm-cell', hasRole('manager') ? 'perm-you' : 'perm-na']">
+                    <span :class="feat.roles.includes('manager') ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('manager') ? '✓' : '—'"></span>
+                  </td>
+                  <td :class="['perm-cell', hasRole('viewer')  ? 'perm-you' : 'perm-na']">
+                    <span :class="feat.roles.includes('viewer')  ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('viewer')  ? '✓' : '—'"></span>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Protected resource panels -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Protected Resources
+            <span class="tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span class="tip-box">Each panel simulates a gated application section. In a real app, the backend API would also validate the Bearer token on every request and enforce the same role checks — client-side checks alone are not sufficient for security.</span>
+            </span>
+          </div>
+          <div class="panels-grid">
+            <!-- Admin: User Management -->
+            <div :class="['res-panel', hasRole('admin') ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">👤</div>
+              <div class="res-panel-title">User Management Console</div>
+              <div class="res-panel-desc" x-show="hasRole('admin')">Access granted — view accounts, manage roles, configure password policies.</div>
+              <div class="res-panel-desc" x-show="!hasRole('admin')">Access denied — requires the <strong>admin</strong> role. Log in as <code>alice</code> to unlock.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="hasRole('admin') ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· admin</span>
+              </div>
+            </div>
+
+            <!-- Manager+Admin: Records Editor -->
+            <div :class="['res-panel', (hasRole('manager') || hasRole('admin')) ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">📝</div>
+              <div class="res-panel-title">Records Editor</div>
+              <div class="res-panel-desc" x-show="hasRole('manager') || hasRole('admin')">Access granted — create, edit, and archive business records.</div>
+              <div class="res-panel-desc" x-show="!hasRole('manager') && !hasRole('admin')">Access denied — requires <strong>manager</strong> or <strong>admin</strong>. Log in as <code>alice</code> or <code>bob</code>.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('manager') || hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('manager') && !hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="(hasRole('manager') || hasRole('admin')) ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· manager | admin</span>
+              </div>
+            </div>
+
+            <!-- Viewer+: Analytics Dashboard -->
+            <div :class="['res-panel', (hasRole('viewer') || hasRole('manager') || hasRole('admin')) ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">📊</div>
+              <div class="res-panel-title">Analytics Dashboard</div>
+              <div class="res-panel-desc" x-show="hasRole('viewer') || hasRole('manager') || hasRole('admin')">Access granted — view usage metrics, trend reports, and dashboards.</div>
+              <div class="res-panel-desc" x-show="!hasRole('viewer') && !hasRole('manager') && !hasRole('admin')">Access denied — requires at least the <strong>viewer</strong> role.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('viewer') || hasRole('manager') || hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('viewer') && !hasRole('manager') && !hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="(hasRole('viewer') || hasRole('manager') || hasRole('admin')) ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· viewer | manager | admin</span>
+              </div>
+            </div>
+
+            <!-- Admin: System Config -->
+            <div :class="['res-panel', hasRole('admin') ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">⚙️</div>
+              <div class="res-panel-title">System Configuration</div>
+              <div class="res-panel-desc" x-show="hasRole('admin')">Access granted — manage infrastructure settings, integrations, and system-wide configuration.</div>
+              <div class="res-panel-desc" x-show="!hasRole('admin')">Access denied — requires the <strong>admin</strong> role. Log in as <code>alice</code> to unlock.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="hasRole('admin') ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· admin</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group hierarchy + token side by side -->
+        <div class="two-col">
+          <!-- Group hierarchy -->
+          <div class="card">
+            <div class="card-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              Org Group Hierarchy
+              <span class="tip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span class="tip-box">Keycloak groups form a tree. Realm roles assigned to a parent group are inherited by all child groups. The "← you" marker shows which group(s) your user belongs to based on the groups claim in your token.</span>
+              </span>
+            </div>
+            <div class="group-tree">
+              <div class="tree-root">
+                /admins
+                <template x-if="user?.groups?.includes('/admins')">
+                  <span class="you-badge">← you</span>
+                </template>
+                <span class="tree-roles">roles: admin, viewer</span>
+              </div>
+              <div class="tree-root" style="margin-top:8px;">
+                /engineering
+                <template x-if="user?.groups?.includes('/engineering')">
+                  <span class="you-badge">← you</span>
+                </template>
+                <span class="tree-roles">roles: viewer</span>
+              </div>
+              <div class="tree-child">
+                /backend
+                <template x-if="user?.groups?.includes('/engineering/backend')">
+                  <span class="you-badge">← you</span>
+                </template>
+                <span class="tree-roles">+manager (inherits viewer)</span>
+              </div>
+              <div class="tree-child">
+                /frontend
+                <template x-if="user?.groups?.includes('/engineering/frontend')">
+                  <span class="you-badge">← you</span>
+                </template>
+                <span class="tree-roles">inherits viewer from /engineering</span>
+              </div>
+              <div class="tree-root" style="margin-top:8px;">
+                /sales
+                <template x-if="user?.groups?.includes('/sales')">
+                  <span class="you-badge">← you</span>
+                </template>
+                <span class="tree-roles">roles: viewer</span>
+              </div>
+              <div class="tree-root">
+                /operations
+                <template x-if="user?.groups?.includes('/operations')">
+                  <span class="you-badge">← you</span>
+                </template>
+                <span class="tree-roles">roles: viewer</span>
+              </div>
+            </div>
+
+            <div style="margin-top:16px;">
+              <div class="callout-box purple">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#a855f7; margin-top:1px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <div>
+                  <strong>Why groups, not direct role assignment?</strong>
+                  Groups let you define an org structure once and manage permissions by team membership. Onboard a new engineer → add to <code>/engineering/backend</code> → they automatically get the right roles. No per-user role configuration needed.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Decoded token -->
+          <div class="card">
+            <div class="card-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+              Decoded Access Token
+              <span class="tip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span class="tip-box">The Access Token is a signed JWT (JSON Web Token) with three Base64url-encoded parts: header.payload.signature. The payload contains claims — standardized fields like "sub" (subject/user ID), "exp" (expiry), and custom ones like "groups" and "realm_access.roles" added by Keycloak mappers.</span>
+              </span>
+            </div>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">Key claims driving access control decisions. This token is issued by Keycloak and decoded client-side from <code>localStorage</code>.</p>
+            <div class="token-block" x-text="decodedTokenJson()"></div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- ════════════════════ SETUP GUIDE ════════════════════════ -->
+    <div class="card">
+      <div class="setup-toggle" @click="showSetup = !showSetup">
+        <div class="card-title" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+          Keycloak Setup Guide — App 5 (Group-Based RBAC)
+        </div>
+        <svg class="setup-chevron" :class="showSetup ? 'open' : ''" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+
+      <div x-show="showSetup" style="margin-top:16px;">
+        <div class="setup-warn">
+          ⚠️ All steps below are in the <strong>enterprise-demo</strong> realm. Log into Keycloak at
+          <a href="http://localhost:8080">http://localhost:8080</a> (admin / admin) and switch realms using the top-left dropdown.
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 1 — Create Realm Roles</h4>
+          Realm roles → Create role. Create three roles:
+          <ul>
+            <li><code>admin</code></li>
+            <li><code>manager</code></li>
+            <li><code>viewer</code></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 2 — Create Group Hierarchy</h4>
+          Groups → Create group. Create top-level groups: <code>admins</code>, <code>engineering</code>, <code>sales</code>, <code>operations</code>.<br>
+          Click <code>engineering</code> → Sub groups tab → Create sub group: <code>backend</code>, then <code>frontend</code>.
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 3 — Assign Roles to Groups (Role Mapping tab)</h4>
+          For each group, click it → Role mapping tab → Assign role:
+          <ul>
+            <li><code>admins</code> → <strong>admin</strong> + <strong>viewer</strong></li>
+            <li><code>engineering</code> → <strong>viewer</strong></li>
+            <li><code>engineering/backend</code> → <strong>manager</strong> (inherits viewer from parent)</li>
+            <li><code>engineering/frontend</code> → <em>(no additional roles — inherits viewer from /engineering)</em></li>
+            <li><code>sales</code> → <strong>viewer</strong></li>
+            <li><code>operations</code> → <strong>viewer</strong></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 4 — Create Test Users (password <code>Demo1234!</code> for all)</h4>
+          For each user: Users → Create user → set username + email → Save → Credentials tab → set password (Temporary: OFF) → Groups tab → Join group.
+          <table class="accounts-table" style="margin-top:10px;">
+            <thead>
+              <tr><th>Username</th><th>Email</th><th>Group to Join</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">alice</td><td>alice@demo.local</td><td class="mono">/admins</td></tr>
+              <tr><td class="mono">bob</td><td>bob@demo.local</td><td class="mono">/engineering/backend</td></tr>
+              <tr><td class="mono">carol</td><td>carol@demo.local</td><td class="mono">/engineering/frontend</td></tr>
+              <tr><td class="mono">dave</td><td>dave@demo.local</td><td class="mono">/sales</td></tr>
+              <tr><td class="mono">eve</td><td>eve@demo.local</td><td class="mono">/operations</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 5 — Create client <code>app5-groups</code></h4>
+          Clients → Create client:
+          <ul>
+            <li>Client ID: <code>app5-groups</code> | Protocol: OpenID Connect</li>
+            <li>Client authentication: <strong>OFF</strong> | Standard flow: <strong>ON</strong> | Direct access grants: <strong>ON</strong></li>
+            <li>Valid redirect URIs: <code>http://localhost:3005/*</code></li>
+            <li>Post-logout redirect URIs: <code>http://localhost:3005/*</code></li>
+            <li>Web Origins: <code>*</code></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 6 — Add Group Membership token mapper</h4>
+          Without this mapper, the <code>groups</code> claim will not appear in the token and the group hierarchy indicators won't work.<br><br>
+          Clients → <code>app5-groups</code> → Client scopes tab → click <code>app5-groups-dedicated</code> → Add mapper → By configuration → <strong>Group Membership</strong>:
+          <ul>
+            <li>Name: <code>groups</code></li>
+            <li>Token Claim Name: <code>groups</code></li>
+            <li>Full group path: <strong>ON</strong> (so paths like <code>/engineering/backend</code> are emitted)</li>
+            <li>Add to ID token: <strong>ON</strong> | Add to access token: <strong>ON</strong> | Add to userinfo: <strong>ON</strong></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 7 — Verify</h4>
+          Open <a href="http://localhost:3005">http://localhost:3005</a>, log in as <code>alice</code> (admin) and confirm all 4 resource panels show <strong>ALLOWED</strong>. Then log out and re-login as <code>carol</code> (viewer) — only Analytics Dashboard should be accessible.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /container -->
+</div><!-- /x-data -->
+
+<script>
+  function decodeJwt(token) {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    try {
+      return JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    } catch { return null; }
+  }
+
+  function app() {
+    return {
+      isLoggedIn:  false,
+      isLoggingIn: false,
+      user:        null,
+      accessToken: null,
+      idToken:     null,
+      clientId:    'app5-groups',
+      showSetup:   true,
+
+      permissions: [
+        { name: 'View Dashboard',     roles: ['admin', 'manager', 'viewer'] },
+        { name: 'View Reports',       roles: ['admin', 'manager', 'viewer'] },
+        { name: 'Export Data',        roles: ['admin', 'manager'] },
+        { name: 'Edit Records',       roles: ['admin', 'manager'] },
+        { name: 'Delete Records',     roles: ['admin'] },
+        { name: 'Manage Users',       roles: ['admin'] },
+        { name: 'System Configuration', roles: ['admin'] },
+      ],
+
+      init() {
+        const params        = new URLSearchParams(window.location.search);
+        const code          = params.get('code');
+        const returnedState = params.get('state');
+
+        if (code && returnedState) {
+          const savedState = sessionStorage.getItem('oidc_state');
+          if (returnedState === savedState) {
+            this.exchangeCode(code);
+          } else {
+            console.error('CSRF state mismatch — possible replay attack, discarding callback.');
+          }
+        } else {
+          const storedAccess = sessionStorage.getItem('access_token');
+          const storedId     = sessionStorage.getItem('id_token');
+          if (storedAccess) {
+            this.accessToken = storedAccess;
+            this.idToken     = storedId;
+            this.loadUserFromToken();
+          }
+        }
+      },
+
+      buildAuthUrl() {
+        const clientId = this.clientId || 'app5-groups';
+        return [
+          'http://localhost:8080/realms/enterprise-demo/protocol/openid-connect/auth',
+          `  ?client_id=${clientId}`,
+          '  &response_type=code',
+          '  &scope=openid profile email',
+          '  &redirect_uri=http://localhost:3005/',
+          '  &state=<random-csrf-nonce>',
+        ].join('\n');
+      },
+
+      login() {
+        this.isLoggingIn = true;
+        const state = this.generateRandomString(32);
+        sessionStorage.setItem('oidc_state', state);
+
+        const params = new URLSearchParams({
+          client_id:     this.clientId || 'app5-groups',
+          response_type: 'code',
+          scope:         'openid profile email',
+          redirect_uri:  'http://localhost:3005/',
+          state,
+        });
+        window.location.href = `http://localhost:8080/realms/enterprise-demo/protocol/openid-connect/auth?${params}`;
+      },
+
+      async exchangeCode(code) {
+        try {
+          const resp = await fetch(
+            'http://localhost:8080/realms/enterprise-demo/protocol/openid-connect/token',
+            {
+              method:  'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body:    new URLSearchParams({
+                grant_type:   'authorization_code',
+                client_id:    this.clientId || 'app5-groups',
+                redirect_uri: 'http://localhost:3005/',
+                code,
+              }),
+            }
+          );
+          if (!resp.ok) throw new Error(`Token exchange HTTP ${resp.status}`);
+          const data = await resp.json();
+
+          this.accessToken = data.access_token;
+          this.idToken     = data.id_token;
+          sessionStorage.setItem('access_token', this.accessToken);
+          sessionStorage.setItem('id_token',     this.idToken);
+          this.loadUserFromToken();
+          window.history.replaceState({}, document.title, window.location.pathname);
+        } catch (e) {
+          console.error('Token exchange failed:', e);
+          this.isLoggingIn = false;
+        }
+      },
+
+      loadUserFromToken() {
+        if (!this.idToken) return;
+        const id     = decodeJwt(this.idToken);
+        const access = decodeJwt(this.accessToken);
+        if (!id || !access) return;
+
+        this.user = {
+          name:   id.name || id.preferred_username,
+          email:  id.email,
+          roles:  access.realm_access?.roles || [],
+          groups: access.groups || id.groups || [],
+        };
+        this.isLoggedIn  = true;
+        this.isLoggingIn = false;
+      },
+
+      logout() {
+        sessionStorage.removeItem('access_token');
+        sessionStorage.removeItem('id_token');
+        sessionStorage.removeItem('oidc_state');
+        this.isLoggedIn = false;
+        this.user       = null;
+        this.accessToken = null;
+        this.idToken     = null;
+
+        const params = new URLSearchParams({ post_logout_redirect_uri: 'http://localhost:3005/' });
+        window.location.href = `http://localhost:8080/realms/enterprise-demo/protocol/openid-connect/logout?${params}`;
+      },
+
+      resetSession() {
+        sessionStorage.clear();
+        window.location.href = '/';
+      },
+
+      hasRole(role) {
+        return this.user?.roles?.includes(role) || false;
+      },
+
+      canAccess(feature) {
+        return feature.roles.some(r => this.hasRole(r));
+      },
+
+      // Filter out Keycloak internal roles (default-roles-*, offline_access, uma_authorization)
+      userAppRoles() {
+        const internal = ['default-roles-enterprise-demo', 'offline_access', 'uma_authorization'];
+        return (this.user?.roles || []).filter(r => !internal.includes(r));
+      },
+
+      getBadgeClass(role) {
+        return { admin: 'badge-admin', manager: 'badge-manager', viewer: 'badge-viewer' }[role] || 'badge-default';
+      },
+
+      decodedTokenJson() {
+        if (!this.accessToken) return '';
+        const payload = decodeJwt(this.accessToken);
+        if (!payload) return '(unable to decode token)';
+        // Surface the most relevant claims at the top
+        const ordered = {};
+        for (const k of ['sub', 'preferred_username', 'email', 'name', 'groups', 'realm_access', 'exp', 'iat', 'iss', 'aud']) {
+          if (payload[k] !== undefined) ordered[k] = payload[k];
+        }
+        for (const k of Object.keys(payload)) {
+          if (!(k in ordered)) ordered[k] = payload[k];
+        }
+        return JSON.stringify(ordered, null, 2);
+      },
+
+      generateRandomString(length) {
+        const arr = new Uint8Array(length);
+        crypto.getRandomValues(arr);
+        return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('').slice(0, length);
+      },
+    };
+  }
+</script>
+</body>
+</html>
