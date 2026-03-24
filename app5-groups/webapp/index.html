@@ -1273,6 +1273,8 @@
       },
 
       logout() {
+        const idToken = this.idToken || sessionStorage.getItem('id_token');
+
         sessionStorage.removeItem('access_token');
         sessionStorage.removeItem('id_token');
         sessionStorage.removeItem('oidc_state');
@@ -1281,7 +1283,10 @@
         this.accessToken = null;
         this.idToken     = null;
 
-        const params = new URLSearchParams({ post_logout_redirect_uri: 'http://localhost:3005/' });
+        const params = new URLSearchParams({
+          post_logout_redirect_uri: 'http://localhost:3005/',
+          id_token_hint: idToken
+        });
         window.location.href = `http://localhost:8080/realms/enterprise-demo/protocol/openid-connect/logout?${params}`;
       },
 

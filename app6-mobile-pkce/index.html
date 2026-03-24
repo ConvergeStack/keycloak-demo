@@ -281,14 +281,14 @@ State (CSRF Token):
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
         <div>
           <h3 style="font-size: .9rem; font-weight: 700; margin-bottom: .5rem;">📋 Access Token Payload</h3>
-          <div class="token-display" style="max-height: 250px; font-size: .7rem;">
-            <div x-text="JSON.stringify(accessTokenPayload, null, 2)"></div>
+          <div class="token-display" style="max-height: 250px; font-size: .7rem; color: #e2e8f0;">
+            <pre x-text="JSON.stringify(accessTokenPayload, null, 2)"></pre>
           </div>
         </div>
         <div x-show="refreshTokenPayload">
           <h3 style="font-size: .9rem; font-weight: 700; margin-bottom: .5rem;">📋 Refresh Token Payload</h3>
-          <div class="token-display" style="max-height: 250px; font-size: .7rem;">
-            <div x-text="JSON.stringify(refreshTokenPayload, null, 2)"></div>
+          <div class="token-display" style="max-height: 250px; font-size: .7rem; color: #e2e8f0;">
+            <pre x-text="JSON.stringify(refreshTokenPayload, null, 2)"></pre>
           </div>
         </div>
       </div>
