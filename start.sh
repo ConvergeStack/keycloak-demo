@@ -105,7 +105,7 @@ MAX_WAIT=150
 INTERVAL=5
 elapsed=0
 
-while ! curl -sf http://localhost:8080/health/ready &>/dev/null; do
+while ! curl -sf http://localhost:8081/health/ready &>/dev/null; do
   if [ "$elapsed" -ge "$MAX_WAIT" ]; then
     warn "Keycloak did not become healthy within ${MAX_WAIT}s"
     echo ""
@@ -119,7 +119,7 @@ while ! curl -sf http://localhost:8080/health/ready &>/dev/null; do
   elapsed=$((elapsed + INTERVAL))
 done
 
-if curl -sf http://localhost:8080/health/ready &>/dev/null; then
+if curl -sf http://localhost:8081/health/ready &>/dev/null; then
   ok "Keycloak is ready (${elapsed}s)"
 fi
 
