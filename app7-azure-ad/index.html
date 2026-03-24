@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App 7 — Azure AD Login · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --text-2: #334155; --text-muted: #64748b; --text-faint: #94a3b8;
+      --primary: #0078d4; --primary-dark: #006cbe; --primary-light: #dbeafe;
+      --success: #10b981; --success-light: #dcfce7;
+      --warning: #f59e0b; --warning-light: #fef3c7;
+      --danger: #ef4444; --danger-light: #fee2e2;
+      --ms-blue: #0078d4; --ms-blue-dark: #005a9e;
+      --nav-bg: #0f172a; --code-bg: #1e293b; --code-text: #e2e8f0;
+      --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: .9375rem; line-height: 1.6; }
+
+    nav { background: var(--nav-bg); padding: 0 1.5rem; display: flex; align-items: center; gap: .75rem; height: 54px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+    .nav-brand { display: flex; align-items: center; gap: .45rem; color: #fff; font-weight: 700; font-size: .875rem; white-space: nowrap; text-decoration: none; flex-shrink: 0; }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: .2rem; flex: 1; overflow-x: auto; }
+    .nav-links a { display: flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 5px; color: #94a3b8; text-decoration: none; font-size: .775rem; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s; }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip { display: flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+
+    .main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem 1.2rem; border: none; border-radius: 6px; font-size: .875rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-ms { background: #0078d4; color: #fff; }
+    .btn-ms:hover:not(:disabled) { background: #006cbe; }
+    .btn-secondary { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border-strong); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: var(--danger-light); color: #991b1b; border: 1px solid #fca5a5; }
+    .btn-danger:hover { background: #fecaca; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .alert { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-radius: 6px; font-size: .875rem; margin-bottom: 1rem; }
+    .alert-error   { background: var(--danger-light); color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success { background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
+    .alert-info    { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .alert-warning { background: var(--warning-light); color: #78350f; border: 1px solid #fde68a; }
+
+    /* MS Sign-In button following Microsoft brand guidelines */
+    .ms-signin-btn {
+      display: inline-flex; align-items: center; gap: .75rem;
+      background: #0078d4; color: #fff; border: none;
+      padding: .65rem 1.4rem; border-radius: 4px;
+      font-family: 'Segoe UI', sans-serif; font-size: .9375rem; font-weight: 600;
+      cursor: pointer; transition: background .15s;
+      box-shadow: 0 1px 2px rgba(0,0,0,.15);
+    }
+    .ms-signin-btn:hover:not(:disabled) { background: #006cbe; }
+    .ms-signin-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .ms-logo { width: 20px; height: 20px; flex-shrink: 0; }
+
+    /* Flow steps */
+    .flow-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .step-box { padding: 1rem; border: 2px solid var(--border); border-radius: 6px; text-align: center; transition: all .2s; }
+    .step-box.active { border-color: var(--ms-blue); background: rgba(0,120,212,.06); }
+    .step-box.done   { border-color: var(--success); background: var(--success-light); }
+    .step-num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--border); color: var(--text); font-weight: 700; margin-bottom: .35rem; font-size: .85rem; }
+    .step-box.active .step-num { background: var(--ms-blue); color: #fff; }
+    .step-box.done   .step-num { background: var(--success); color: #fff; }
+    .step-title { font-size: .8rem; font-weight: 600; color: var(--text-2); }
+    .step-desc  { font-size: .72rem; color: var(--text-muted); margin-top: .25rem; }
+
+    /* Profile card */
+    .profile-card { display: flex; align-items: flex-start; gap: 1.5rem; padding: 1.25rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+    .avatar { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg,#0078d4,#a855f7); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.5rem; font-weight: 700; flex-shrink: 0; }
+    .profile-info { flex: 1; }
+    .profile-name { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+    .profile-email { font-size: .875rem; color: var(--text-muted); margin-top: .15rem; }
+    .profile-meta { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+    .badge { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .badge-blue   { background: rgba(0,120,212,.12); color: #0078d4; }
+    .badge-purple { background: rgba(168,85,247,.12); color: #a855f7; }
+    .badge-green  { background: rgba(16,185,129,.12); color: #059669; }
+
+    /* Token inspector */
+    .token-inspector { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    .inspector-pane { background: var(--code-bg); border-radius: 6px; overflow: hidden; }
+    .inspector-header { background: var(--nav-bg); color: var(--code-text); padding: .6rem 1rem; font-size: .8rem; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,.1); display: flex; justify-content: space-between; align-items: center; }
+    .inspector-content { padding: 1rem; font-family: 'SF Mono','Monaco',monospace; font-size: .73rem; color: var(--code-text); line-height: 1.55; overflow-y: auto; max-height: 340px; white-space: pre-wrap; word-break: break-all; }
+
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; margin-top: .75rem; }
+    .info-row { display: flex; flex-direction: column; gap: .15rem; padding: .75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; }
+    .info-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
+    .info-value { font-size: .875rem; color: var(--text); font-weight: 500; word-break: break-all; }
+
+    /* Countdown */
+    .countdown { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .75rem; background: rgba(0,120,212,.1); border: 1px solid rgba(0,120,212,.25); border-radius: 20px; font-size: .8rem; font-weight: 700; color: #0078d4; }
+    .countdown.expiring { background: rgba(245,158,11,.1); border-color: rgba(245,158,11,.3); color: #d97706; }
+    .countdown.expired  { background: rgba(239,68,68,.1); border-color: rgba(239,68,68,.3); color: #dc2626; }
+
+    /* Setup guide */
+    .setup-body  { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
+    .setup-step  { background: var(--surface-2); border-left: 3px solid var(--primary); border-radius: 0 6px 6px 0; padding: .75rem 1rem; font-size: .85rem; line-height: 1.75; color: var(--text-2); }
+    .setup-step h4 { color: var(--text); font-size: .875rem; font-weight: 700; margin-bottom: .25rem; }
+    .setup-step code { background: #e2e8f0; color: #0f172a; padding: .1rem .35rem; border-radius: 4px; font-family: 'SF Mono','Monaco',monospace; font-size: .78rem; }
+    .setup-warn  { background: var(--warning-light); border-left: 3px solid var(--warning); border-radius: 0 6px 6px 0; padding: .65rem 1rem; font-size: .82rem; color: #78350f; }
+    .setup-info  { background: #eff6ff; border-left: 3px solid #3b82f6; border-radius: 0 6px 6px 0; padding: .65rem 1rem; font-size: .82rem; color: #1e40af; }
+    .chevron { color: var(--text-muted); transition: transform .2s; }
+    .chevron.open { transform: rotate(90deg); }
+
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    [x-cloak] { display: none !important; }
+    @media (max-width: 800px) {
+      .flow-steps { grid-template-columns: repeat(2,1fr); }
+      .token-inspector { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 500px) {
+      nav { padding: 0 1rem; } .main { padding: 1rem; }
+      .flow-steps { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div x-data="app()" x-init="init()" x-cloak>
+
+  <!-- Navigation -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+      <a href="http://localhost:3006">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        App6 Mobile
+      </a>
+      <a href="http://localhost:3007" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App7 Azure AD
+      </a>
+    </div>
+    <div class="nav-right">
+      <span class="auth-chip" :class="{ on: authenticated, off: !authenticated }">
+        <span x-text="authenticated ? '✓ Authenticated' : '✗ No auth'"></span>
+      </span>
+    </div>
+  </nav>
+
+  <div class="main">
+
+    <!-- Header -->
+    <div>
+      <h1 style="font-size:1.5rem;margin-bottom:.5rem">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:.4rem;color:#0078d4"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App 7 — Azure AD / Microsoft Entra ID
+      </h1>
+      <p style="color:var(--text-muted)">Demonstrates OAuth2 authorization-code flow with PKCE against Microsoft Entra ID (Azure Active Directory). User profile is synced and displayed after login — no password stored in Keycloak.</p>
+    </div>
+
+    <!-- Not configured banner -->
+    <template x-if="!serverConfigured">
+      <div class="alert alert-warning">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <div>
+          <strong>Azure AD not configured.</strong> Set <code>AZURE_CLIENT_ID</code>, <code>AZURE_CLIENT_SECRET</code>, and <code>AZURE_TENANT_ID</code> in the <code>podman-compose.yml</code> service environment and restart the container. See the setup guide below.
+        </div>
+      </div>
+    </template>
+
+    <!-- Error banner -->
+    <template x-if="errorMsg">
+      <div class="alert alert-error">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        <div><strong>Error:</strong> <span x-text="errorMsg"></span></div>
+      </div>
+    </template>
+
+    <!-- OAuth2 Flow Steps -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/></svg>
+        OAuth2 + PKCE Flow — Microsoft Entra ID
+      </div>
+      <div class="flow-steps">
+        <div class="step-box" :class="{ active: flowStep === 1, done: flowStep > 1 }">
+          <div class="step-num">1</div>
+          <div class="step-title">PKCE Setup</div>
+          <div class="step-desc">Generate verifier &amp; challenge</div>
+        </div>
+        <div class="step-box" :class="{ active: flowStep === 2, done: flowStep > 2 }">
+          <div class="step-num">2</div>
+          <div class="step-title">Authorization</div>
+          <div class="step-desc">Redirect to Microsoft login</div>
+        </div>
+        <div class="step-box" :class="{ active: flowStep === 3, done: flowStep > 3 }">
+          <div class="step-num">3</div>
+          <div class="step-title">Code Exchange</div>
+          <div class="step-desc">Server exchanges code for tokens</div>
+        </div>
+        <div class="step-box" :class="{ active: flowStep === 4, done: flowStep > 4 }">
+          <div class="step-num">4</div>
+          <div class="step-title">Profile Sync</div>
+          <div class="step-desc">Decode claims &amp; display user</div>
+        </div>
+      </div>
+
+      <template x-if="!authenticated">
+        <div style="text-align:center;padding:1.5rem 0">
+          <button class="ms-signin-btn" @click="startLogin()" :disabled="loading || !serverConfigured">
+            <span class="spinner" x-show="loading"></span>
+            <!-- Microsoft logo (simplified square grid) -->
+            <svg x-show="!loading" class="ms-logo" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="1"  y="1"  width="9" height="9" fill="#f25022"/>
+              <rect x="11" y="1"  width="9" height="9" fill="#7fba00"/>
+              <rect x="1"  y="11" width="9" height="9" fill="#00a4ef"/>
+              <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+            </svg>
+            <span x-text="loading ? 'Redirecting…' : 'Sign in with Microsoft'"></span>
+          </button>
+          <p style="margin-top:.875rem;font-size:.85rem;color:var(--text-muted)">
+            Uses OAuth2 authorization code flow with PKCE.<br>
+            No password is stored — Microsoft handles authentication.
+          </p>
+        </div>
+      </template>
+
+      <template x-if="authenticated">
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;margin-top:.5rem">
+          <span class="countdown" :class="{ expiring: tokenSecondsLeft < 120 && tokenSecondsLeft > 0, expired: tokenSecondsLeft <= 0 }">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+            Token: <span x-text="tokenSecondsLeft > 0 ? formatSeconds(tokenSecondsLeft) : 'Expired'"></span>
+          </span>
+          <button class="btn btn-secondary" @click="loadUserInfo()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23,4 23,10 17,10"/><polyline points="1,20 1,14 7,14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Refresh Profile
+          </button>
+          <button class="btn btn-danger" @click="logout()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Sign Out
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <!-- User Profile (authenticated) -->
+    <template x-if="authenticated && userProfile">
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Microsoft Account Profile
+        </div>
+
+        <div class="profile-card">
+          <div class="avatar" x-text="(userProfile.givenName?.[0] ?? userProfile.name?.[0] ?? userProfile.email?.[0] ?? '?').toUpperCase()"></div>
+          <div class="profile-info">
+            <div class="profile-name" x-text="userProfile.name || userProfile.preferredUsername || '—'"></div>
+            <div class="profile-email" x-text="userProfile.email || userProfile.preferredUsername || '—'"></div>
+            <div class="profile-meta">
+              <template x-if="userProfile.tid">
+                <span class="badge badge-blue">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                  Tenant: <span x-text="userProfile.tid?.slice(0,8) + '…'"></span>
+                </span>
+              </template>
+              <template x-for="role in userProfile.roles" :key="role">
+                <span class="badge badge-purple" x-text="role"></span>
+              </template>
+              <template x-if="userProfile.roles.length === 0">
+                <span class="badge badge-green">Authenticated User</span>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-grid" style="margin-top:1rem">
+          <div class="info-row">
+            <span class="info-label">Object ID (oid)</span>
+            <span class="info-value" x-text="userProfile.oid || '—'"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Preferred Username</span>
+            <span class="info-value" x-text="userProfile.preferredUsername || '—'"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Given Name</span>
+            <span class="info-value" x-text="userProfile.givenName || '—'"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Family Name</span>
+            <span class="info-value" x-text="userProfile.familyName || '—'"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Tenant ID</span>
+            <span class="info-value" x-text="userProfile.tid || '—'"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Groups in Token</span>
+            <span class="info-value" x-text="userProfile.groups?.length > 0 ? userProfile.groups.join(', ') : 'None (add group claims in App Registration)'"></span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Token Inspector (authenticated) -->
+    <template x-if="authenticated && rawIdPayload">
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16,18 22,12 16,6"/><polyline points="8,6 2,12 8,18"/></svg>
+          ID Token Claims
+        </div>
+        <div class="alert alert-info" style="margin-bottom:1rem">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          These claims come directly from Microsoft's <code>id_token</code> JWT. The server decodes them server-side — the raw token is never sent to the browser.
+        </div>
+        <div class="inspector-pane">
+          <div class="inspector-header">
+            <span>id_token payload (decoded)</span>
+            <span style="font-weight:400;color:var(--text-muted);font-size:.75rem">no signature validation — demo only</span>
+          </div>
+          <div class="inspector-content" x-text="JSON.stringify(rawIdPayload, null, 2)"></div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Setup Guide -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;cursor:pointer" @click="showSetup = !showSetup">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <h2 style="font-size:.9375rem;font-weight:700;flex:1">Azure AD Setup Guide</h2>
+        <svg class="chevron" :class="showSetup ? 'open' : ''" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg>
+      </div>
+
+      <div x-show="showSetup" style="border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem">
+        <div class="setup-body">
+          <div class="setup-warn">
+            ⚠️ You need an Azure / Microsoft Entra ID tenant. A free Microsoft account at <strong>portal.azure.com</strong> is sufficient for testing.
+          </div>
+
+          <div class="setup-step">
+            <h4>Step 1 — Register an Application in Azure Portal</h4>
+            Go to <strong>portal.azure.com</strong> → <strong>Microsoft Entra ID</strong> → <strong>App registrations</strong> → <strong>New registration</strong><br>
+            • Name: <code>Keycloak POC App 7</code><br>
+            • Supported account types: <strong>Accounts in this organizational directory only</strong> (single-tenant) — or "Any Azure AD directory" for multi-tenant<br>
+            • Redirect URI: <code>Web</code> → <code>http://localhost:3007/callback</code><br>
+            Click <strong>Register</strong>.
+          </div>
+
+          <div class="setup-step">
+            <h4>Step 2 — Note the IDs</h4>
+            From the app overview page, copy:<br>
+            • <strong>Application (client) ID</strong> → this is <code>AZURE_CLIENT_ID</code><br>
+            • <strong>Directory (tenant) ID</strong> → this is <code>AZURE_TENANT_ID</code>
+          </div>
+
+          <div class="setup-step">
+            <h4>Step 3 — Create a Client Secret</h4>
+            <strong>Certificates &amp; secrets</strong> → <strong>New client secret</strong><br>
+            • Description: <code>keycloak-poc</code> | Expiry: 24 months<br>
+            • Copy the <strong>Value</strong> (shown only once) → this is <code>AZURE_CLIENT_SECRET</code>
+          </div>
+
+          <div class="setup-step">
+            <h4>Step 4 — Configure API Permissions</h4>
+            <strong>API permissions</strong> → <strong>Add a permission</strong> → <strong>Microsoft Graph</strong> → <strong>Delegated</strong><br>
+            Add: <code>openid</code>, <code>profile</code>, <code>email</code>, <code>offline_access</code>, <code>User.Read</code><br>
+            Click <strong>Grant admin consent</strong> (if you have admin rights).
+          </div>
+
+          <div class="setup-step">
+            <h4>Step 5 — Add credentials to podman-compose.yml</h4>
+            Open <code>podman-compose.yml</code> and set under <code>app7-azure-ad → environment</code>:<br>
+            <code>AZURE_CLIENT_ID: &lt;your-client-id&gt;</code><br>
+            <code>AZURE_CLIENT_SECRET: &lt;your-client-secret&gt;</code><br>
+            <code>AZURE_TENANT_ID: &lt;your-tenant-id&gt;</code><br>
+            Then restart: <code>podman-compose restart app7-azure-ad</code>
+          </div>
+
+          <div class="setup-info">
+            🔗 <strong>Keycloak Identity Brokering (optional):</strong> For production setups, configure Azure AD as an Identity Provider inside Keycloak (<strong>Admin → enterprise-demo realm → Identity Providers → Microsoft</strong>). This lets Keycloak users log in via Microsoft and have their profile attributes automatically synced into the Keycloak user store.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /x-data -->
+
+<script>
+function app() {
+  return {
+    authenticated:   false,
+    serverConfigured: true,
+    loading:         false,
+    errorMsg:        null,
+    userProfile:     null,
+    rawIdPayload:    null,
+    tokenSecondsLeft: 0,
+    flowStep:        1,
+    showSetup:       true,
+    _countdownTimer: null,
+
+    async init() {
+      // Check server config status
+      try {
+        const r = await fetch('/health');
+        const d = await r.json();
+        this.serverConfigured = d.configured;
+        if (!d.configured) this.showSetup = true;
+      } catch { /* ignore */ }
+
+      // Handle callback params
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('login') === 'success') {
+        this.flowStep = 4;
+        window.history.replaceState({}, '', '/');
+        await this.loadUserInfo();
+      } else if (params.get('error')) {
+        this.errorMsg = decodeURIComponent(params.get('error'));
+        window.history.replaceState({}, '', '/');
+      } else {
+        // Try to restore existing session
+        await this.loadUserInfo();
+      }
+    },
+
+    async startLogin() {
+      this.loading  = true;
+      this.errorMsg = null;
+      this.flowStep = 1;
+      try {
+        const r = await fetch('/api/azure/start', { method: 'POST' });
+        const d = await r.json();
+        if (d.error) { this.errorMsg = d.error + (d.hint ? ' — ' + d.hint : ''); return; }
+        this.flowStep = 2;
+        window.location.href = d.authUrl;
+      } catch (e) {
+        this.errorMsg = 'Failed to start login: ' + e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadUserInfo() {
+      try {
+        const r = await fetch('/api/userinfo');
+        if (r.status === 401) { this.authenticated = false; this.flowStep = 1; return; }
+        const d = await r.json();
+        this.authenticated = true;
+        this.userProfile   = d.profile;
+        this.rawIdPayload  = d.rawIdPayload;
+        this.tokenSecondsLeft = d.expiresIn;
+        this.flowStep      = 4;
+        this.showSetup     = false;
+        this.startCountdown(d.expiresIn);
+      } catch { /* session not found or server not ready */ }
+    },
+
+    async logout() {
+      try {
+        const r = await fetch('/api/logout');
+        const d = await r.json();
+        this.authenticated    = false;
+        this.userProfile      = null;
+        this.rawIdPayload     = null;
+        this.flowStep         = 1;
+        this.tokenSecondsLeft = 0;
+        this.clearCountdown();
+        // Redirect to Microsoft logout to also clear the MS session
+        if (d.msLogoutUrl) window.location.href = d.msLogoutUrl;
+      } catch (e) {
+        this.errorMsg = 'Logout failed: ' + e.message;
+      }
+    },
+
+    startCountdown(seconds) {
+      this.clearCountdown();
+      this.tokenSecondsLeft = seconds;
+      this._countdownTimer = setInterval(() => {
+        if (this.tokenSecondsLeft > 0) {
+          this.tokenSecondsLeft--;
+        } else {
+          this.clearCountdown();
+          this.authenticated = false;
+          this.flowStep = 1;
+        }
+      }, 1000);
+    },
+
+    clearCountdown() {
+      if (this._countdownTimer) { clearInterval(this._countdownTimer); this._countdownTimer = null; }
+    },
+
+    formatSeconds(s) {
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return m + ':' + String(sec).padStart(2, '0');
+    },
+  };
+}
+</script>
+</body>
+</html>

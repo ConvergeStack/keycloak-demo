@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App 4 — Admin REST API + Analytics · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --text-2: #334155; --text-muted: #64748b; --text-faint: #94a3b8;
+      --primary: #3b82f6; --primary-dark: #2563eb; --primary-light: #dbeafe;
+      --success: #10b981; --success-light: #dcfce7;
+      --warning: #f59e0b; --warning-light: #fef3c7;
+      --danger: #ef4444; --danger-light: #fee2e2;
+      --nav-bg: #0f172a; --code-bg: #1e293b; --code-text: #e2e8f0;
+      --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: .9375rem; line-height: 1.6; }
+
+    nav { background: var(--nav-bg); padding: 0 1.5rem; display: flex; align-items: center; gap: .75rem; height: 54px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+    .nav-brand { display: flex; align-items: center; gap: .45rem; color: #fff; font-weight: 700; font-size: .875rem; text-decoration: none; flex-shrink: 0; }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: .2rem; flex: 1; overflow-x: auto; }
+    .nav-links a { display: flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 5px; color: #94a3b8; text-decoration: none; font-size: .775rem; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s; }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip { display: flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+
+    .main { max-width: 1280px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem 1.1rem; border: none; border-radius: 6px; font-size: .875rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-secondary { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border-strong); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .alert { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-radius: 6px; font-size: .875rem; margin-bottom: 1rem; }
+    .alert-error  { background: var(--danger-light);  color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success{ background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
+
+    .tabs { display: flex; gap: .5rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+    .tab-btn { padding: .75rem 1rem; border: none; background: none; color: var(--text-muted); font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .tab-btn:hover { color: var(--text); }
+
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .metric-card { background: var(--surface-2); padding: 1rem; border-radius: 6px; border: 1px solid var(--border); }
+    .metric-label { font-size: .8rem; font-weight: 700; color: var(--text-muted); margin-bottom: .3rem; }
+    .metric-value { font-size: 1.75rem; font-weight: 700; color: var(--primary); }
+    .metric-subtext { font-size: .8rem; color: var(--text-muted); margin-top: .3rem; }
+
+    .chart-container { position: relative; height: 300px; margin-bottom: 1.5rem; }
+
+    .group-tree { margin-top: 1rem; }
+    .group-item { padding: .75rem; border-left: 2px solid var(--border); margin-left: 0; }
+    .group-item.level-1 { margin-left: 0; border-left-color: var(--primary); }
+    .group-item.level-2 { margin-left: 1rem; border-left-color: #8b5cf6; }
+    .group-item.level-3 { margin-left: 2rem; border-left-color: #f59e0b; }
+    .group-name { font-weight: 700; color: var(--text); }
+    .group-count { font-size: .8rem; color: var(--text-muted); margin-left: .5rem; }
+
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(59,130,246,.3); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    [x-cloak] { display: none !important; }
+    @media (max-width: 1000px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 700px) { nav { padding: 0 1rem; } .main { padding: 1rem; } .metric-grid { grid-template-columns: 1fr; } .tabs { flex-wrap: wrap; } }
+  </style>
+</head>
+<body>
+<div x-data="app()" x-init="init()" x-cloak>
+
+  <!-- Navigation -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">App 1 — OIDC</a>
+      <a href="http://localhost:3002">App 2 — PKCE</a>
+      <a href="http://localhost:3003">App 3 — SAML</a>
+      <a href="http://localhost:3004" class="active">App 4 — Admin API + Analytics</a>
+      <a href="http://localhost:3005">App 5 — Groups</a>
+      <a href="http://localhost:3006">App 6 — Mobile</a>
+    </div>
+    <div class="nav-right">
+      <span class="auth-chip" :class="sessionId ? 'on' : 'off'">
+        <span x-show="sessionId" x-text="'✓ ' + tokenInfo?.username"></span>
+        <span x-show="!sessionId">✗ No session</span>
+      </span>
+    </div>
+  </nav>
+
+  <div class="main">
+    <!-- Error Alert -->
+    <template x-if="errorMessage">
+      <div class="alert alert-error">
+        <span x-text="errorMessage"></span>
+        <button @click="errorMessage = ''" style="margin-left: auto; background: none; border: none; cursor: pointer;">×</button>
+      </div>
+    </template>
+
+    <!-- Login Card (if not authenticated) -->
+    <template x-if="!sessionId">
+      <div class="card">
+        <div class="card-title">🔐 Admin Login</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div style="display: flex; flex-direction: column; gap: .75rem;">
+            <label style="display: flex; flex-direction: column; gap: .3rem; font-size: .8rem; font-weight: 700;">
+              Username
+              <input type="text" x-model="loginUsername" placeholder="admin-api" style="padding: .45rem .75rem; border: 1px solid var(--border-strong); border-radius: 6px;">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: .3rem; font-size: .8rem; font-weight: 700;">
+              Password
+              <input type="password" x-model="loginPassword" placeholder="AdminApi1234!" style="padding: .45rem .75rem; border: 1px solid var(--border-strong); border-radius: 6px;">
+            </label>
+            <button class="btn btn-primary" @click="login()" :disabled="loadingLogin" style="margin-top: .5rem;">
+              <span x-show="!loadingLogin">Login</span>
+              <span x-show="loadingLogin"><div class="spinner"></div>Logging in...</span>
+            </button>
+          </div>
+          <div style="background: var(--surface-2); padding: 1rem; border-radius: 6px; font-size: .875rem; color: var(--text-muted);">
+            <strong>Demo Credentials</strong><br>
+            User: admin-api<br>
+            Pass: AdminApi1234!<br><br>
+            This account has admin privileges in the master realm.
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Analytics Dashboard (if authenticated) -->
+    <template x-if="sessionId">
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+          <h1 style="font-size: 1.5rem;">📊 Admin Dashboard & Analytics</h1>
+          <button class="btn btn-secondary" @click="loadAllAnalytics()" :disabled="loadingAnalytics">
+            <span x-show="!loadingAnalytics">🔄 Refresh Data</span>
+            <span x-show="loadingAnalytics"><div class="spinner"></div>Loading...</span>
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+          <button class="tab-btn" :class="{ active: activeTab === 'overview' }" @click="activeTab = 'overview'">Realm Overview</button>
+          <button class="tab-btn" :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'">User Analytics</button>
+          <button class="tab-btn" :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">Groups & Licensing</button>
+          <button class="tab-btn" :class="{ active: activeTab === 'clients' }" @click="activeTab = 'clients'">Client Activity</button>
+          <button class="tab-btn" :class="{ active: activeTab === 'roles' }" @click="activeTab = 'roles'">Roles</button>
+        </div>
+
+        <!-- Tab: Realm Overview -->
+        <template x-if="activeTab === 'overview'">
+          <div class="card">
+            <div class="card-title">🏛️ Realm Overview</div>
+            <div class="metric-grid">
+              <div class="metric-card">
+                <div class="metric-label">Total Users</div>
+                <div class="metric-value" x-text="realmOverview?.totalUsers ?? '—'"></div>
+                <div class="metric-subtext">Across all groups</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Total Groups</div>
+                <div class="metric-value" x-text="realmOverview?.totalGroups ?? '—'"></div>
+                <div class="metric-subtext">Organizational units</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Connected Clients</div>
+                <div class="metric-value" x-text="realmOverview?.totalClients ?? '—'"></div>
+                <div class="metric-subtext">OAuth2/OIDC clients</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Realm Status</div>
+                <div class="metric-value" style="color: var(--success);">Active</div>
+                <div class="metric-subtext">All systems operational</div>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- Tab: User Analytics -->
+        <template x-if="activeTab === 'users'">
+          <div class="card">
+            <div class="card-title">👥 User Analytics</div>
+            <div class="metric-grid">
+              <div class="metric-card">
+                <div class="metric-label">Total Users</div>
+                <div class="metric-value" x-text="userTimeline?.total ?? '—'"></div>
+                <div class="metric-subtext">Enabled accounts</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Users Today</div>
+                <div class="metric-value" x-text="todayUserCount ?? '—'"></div>
+                <div class="metric-subtext">New registrations</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Licensing Quota</div>
+                <div class="metric-value" x-text="(userTimeline?.total && realmOverview?.totalUsers) ? Math.round((userTimeline.total / 500) * 100) + '%' : '—'"></div>
+                <div class="metric-subtext">Of 500 users</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Utilization</div>
+                <div class="metric-value" style="color: var(--warning);">Moderate</div>
+                <div class="metric-subtext">Alert when > 80%</div>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- Tab: Groups & Licensing -->
+        <template x-if="activeTab === 'groups'">
+          <div class="card">
+            <div class="card-title">🏢 Groups & Licensing</div>
+            <div class="metric-grid">
+              <div class="metric-card">
+                <div class="metric-label">Total Groups</div>
+                <div class="metric-value" x-text="groupStats?.groups?.length ?? '—'"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Largest Group</div>
+                <div class="metric-value" x-text="largestGroup?.memberCount ?? '—'"></div>
+                <div class="metric-subtext" x-text="largestGroup?.name ? 'Group: ' + largestGroup.name : ''"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Avg Group Size</div>
+                <div class="metric-value" x-text="avgGroupSize ?? '—'"></div>
+              </div>
+            </div>
+            <div class="group-tree">
+              <template x-for="group in groupStats?.groups || []" :key="group.name">
+                <div class="group-item level-1">
+                  <div class="group-name" x-text="group.name + ' (' + group.memberCount + ' members)'"></div>
+                  <template x-for="subgroup in group.subGroups || []" :key="subgroup.name">
+                    <div class="group-item level-2">
+                      <div class="group-name" x-text="subgroup.name + ' (' + subgroup.memberCount + ' members)'"></div>
+                      <template x-for="subsubgroup in subgroup.subGroups || []" :key="subsubgroup.name">
+                        <div class="group-item level-3">
+                          <div class="group-name" x-text="subsubgroup.name + ' (' + subsubgroup.memberCount + ' members)'"></div>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <!-- Tab: Client Activity -->
+        <template x-if="activeTab === 'clients'">
+          <div class="card">
+            <div class="card-title">🔌 Client Activity</div>
+            <div class="metric-grid">
+              <div class="metric-card">
+                <div class="metric-label">Total Clients</div>
+                <div class="metric-value" x-text="clientStats?.total ?? '—'"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Public Clients</div>
+                <div class="metric-value" x-text="(clientStats?.clients || []).filter(c => c.isPublic).length"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Active Clients</div>
+                <div class="metric-value" x-text="(clientStats?.clients || []).filter(c => c.enabled).length"></div>
+              </div>
+            </div>
+            <table style="width: 100%; margin-top: 1rem; border-collapse: collapse;">
+              <thead style="background: var(--surface-2); font-weight: 700; font-size: .8rem;">
+                <tr>
+                  <th style="padding: .65rem; text-align: left; border-bottom: 2px solid var(--border-strong);">Client ID</th>
+                  <th style="padding: .65rem; text-align: left; border-bottom: 2px solid var(--border-strong);">Type</th>
+                  <th style="padding: .65rem; text-align: left; border-bottom: 2px solid var(--border-strong);">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="client in clientStats?.clients || []" :key="client.clientId">
+                  <tr style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: .65rem;">
+                      <span x-text="client.name || client.clientId"></span>
+                    </td>
+                    <td style="padding: .65rem;">
+                      <span style="font-size: .75rem; font-weight: 600; background: var(--primary-light); color: var(--primary); padding: .2rem .5rem; border-radius: 4px;" x-text="client.isPublic ? 'Public' : 'Confidential'"></span>
+                    </td>
+                    <td style="padding: .65rem;">
+                      <span style="font-size: .75rem; font-weight: 600;" :style="{ background: client.enabled ? 'var(--success-light)' : 'var(--danger-light)', color: client.enabled ? 'var(--success)' : 'var(--danger)', padding: '.2rem .5rem', borderRadius: '4px' }" x-text="client.enabled ? 'Enabled' : 'Disabled'"></span>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <!-- Tab: Roles -->
+        <template x-if="activeTab === 'roles'">
+          <div class="card">
+            <div class="card-title">🔑 Realm Roles</div>
+            <div class="metric-grid">
+              <div class="metric-card">
+                <div class="metric-label">Total Roles</div>
+                <div class="metric-value" x-text="roleStats?.total ?? '—'"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Composite Roles</div>
+                <div class="metric-value" x-text="(roleStats?.roles || []).filter(r => r.composite).length"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Atomic Roles</div>
+                <div class="metric-value" x-text="(roleStats?.roles || []).filter(r => !r.composite).length"></div>
+              </div>
+            </div>
+            <table style="width: 100%; margin-top: 1rem; border-collapse: collapse;">
+              <thead style="background: var(--surface-2); font-weight: 700; font-size: .8rem;">
+                <tr>
+                  <th style="padding: .65rem; text-align: left; border-bottom: 2px solid var(--border-strong);">Role Name</th>
+                  <th style="padding: .65rem; text-align: left; border-bottom: 2px solid var(--border-strong);">Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="role in roleStats?.roles || []" :key="role.name">
+                  <tr style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: .65rem;" x-text="role.name"></td>
+                    <td style="padding: .65rem;">
+                      <span style="font-size: .75rem; font-weight: 600; background: var(--primary-light); color: var(--primary); padding: .2rem .5rem; border-radius: 4px;" x-text="role.composite ? 'Composite' : 'Atomic'"></span>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+
+</div>
+
+<script>
+function app() {
+  return {
+    // Auth state
+    sessionId: '',
+    tokenInfo: null,
+    loginUsername: 'admin-api',
+    loginPassword: 'AdminApi1234!',
+    loadingLogin: false,
+
+    // Analytics state
+    activeTab: 'overview',
+    loadingAnalytics: false,
+    realmOverview: null,
+    userTimeline: null,
+    groupStats: null,
+    clientStats: null,
+    roleStats: null,
+    errorMessage: '',
+
+    // Computed properties
+    get todayUserCount() {
+      if (!this.userTimeline?.timeline) return 0;
+      const today = new Date().toISOString().split('T')[0];
+      return this.userTimeline.timeline[today] || 0;
+    },
+
+    get largestGroup() {
+      if (!this.groupStats?.groups) return null;
+      const flattened = [];
+      const flatten = (groups) => {
+        for (const g of groups) {
+          flattened.push(g);
+          if (g.subGroups) flatten(g.subGroups);
+        }
+      };
+      flatten(this.groupStats.groups);
+      return flattened.reduce((max, g) => g.memberCount > (max?.memberCount ?? 0) ? g : max, null);
+    },
+
+    get avgGroupSize() {
+      if (!this.groupStats?.groups) return 0;
+      const flattened = [];
+      const flatten = (groups) => {
+        for (const g of groups) {
+          flattened.push(g);
+          if (g.subGroups) flatten(g.subGroups);
+        }
+      };
+      flatten(this.groupStats.groups);
+      if (flattened.length === 0) return 0;
+      const total = flattened.reduce((sum, g) => sum + g.memberCount, 0);
+      return Math.round(total / flattened.length);
+    },
+
+    async init() {
+      const saved = sessionStorage.getItem('app4_session');
+      if (saved) {
+        const session = JSON.parse(saved);
+        this.sessionId = session.sessionId;
+        this.tokenInfo = session.tokenInfo;
+        await this.loadAllAnalytics();
+      }
+    },
+
+    async login() {
+      this.loadingLogin = true;
+      this.errorMessage = '';
+      try {
+        const resp = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: this.loginUsername, password: this.loginPassword })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? 'Login failed');
+        this.sessionId = data.sessionId;
+        this.tokenInfo = data.tokenInfo;
+        sessionStorage.setItem('app4_session', JSON.stringify({ sessionId: data.sessionId, tokenInfo: data.tokenInfo }));
+        await this.loadAllAnalytics();
+      } catch (e) {
+        this.errorMessage = e.message;
+      } finally {
+        this.loadingLogin = false;
+      }
+    },
+
+    async apiFetch(path, opts = {}) {
+      return fetch(path, {
+        ...opts,
+        headers: { ...opts.headers, 'X-Session-Id': this.sessionId, 'Content-Type': 'application/json' }
+      });
+    },
+
+    async loadAllAnalytics() {
+      this.loadingAnalytics = true;
+      try {
+        const [overview, timeline, groups, clients, roles] = await Promise.all([
+          this.apiFetch('/api/analytics/realm-overview').then(r => r.json()),
+          this.apiFetch('/api/analytics/users-timeline').then(r => r.json()),
+          this.apiFetch('/api/analytics/users-by-group').then(r => r.json()),
+          this.apiFetch('/api/analytics/client-stats').then(r => r.json()),
+          this.apiFetch('/api/analytics/realm-roles').then(r => r.json())
+        ]);
+        this.realmOverview = overview;
+        this.userTimeline = timeline;
+        this.groupStats = groups;
+        this.clientStats = clients;
+        this.roleStats = roles;
+      } catch (e) {
+        this.errorMessage = 'Failed to load analytics: ' + e.message;
+      } finally {
+        this.loadingAnalytics = false;
+      }
+    }
+  };
+}
+</script>
+</body>
+</html>

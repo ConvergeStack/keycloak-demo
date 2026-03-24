@@ -11,7 +11,7 @@ const selfsigned = require('selfsigned');
 
 const app = express();
 const PORT = 3003;
-const KEYCLOAK_BASE = 'http://keycloak:8080/realms/enterprise-demo';
+const KEYCLOAK_BASE = 'http://localhost:8080/realms/enterprise-demo';
 
 // ── Generate SP keypair at startup ────────────────────────────────────────────
 const attrs = [{ name: 'commonName', value: 'localhost' }];
@@ -110,7 +110,8 @@ app.get('/saml/login', (req, res, next) => {
       console.error('[SAML] Error creating login URL:', err);
       return next(err);
     }
-    res.redirect(loginUrl);
+    // Always redirect to absolute login URL
+    res.redirect(loginUrl.startsWith('http') ? loginUrl : `http://localhost:3003${loginUrl}`);
   });
 });
 
@@ -121,7 +122,7 @@ app.post('/saml/acs', (req, res, next) => {
   sp.post_assert(idp, { request_body: req.body }, (err, samlResponse) => {
     if (err) {
       console.error('[SAML] ACS assertion error:', err);
-      return res.redirect('/?saml=error&msg=' + encodeURIComponent(err.message));
+      return res.redirect('http://localhost:3003/?saml=error&msg=' + encodeURIComponent(err.message));
     }
 
     // Store user attributes in session
@@ -131,7 +132,8 @@ app.post('/saml/acs', (req, res, next) => {
       attributes: samlResponse.user.attributes || {},
     };
 
-    res.redirect('/?saml=success');
+    // Redirect to absolute URL after successful SAML login
+    res.redirect('http://localhost:3003/?saml=success');
   });
 });
 

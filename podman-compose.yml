@@ -76,13 +76,16 @@ services:
     volumes:
       - ./app2-pkce/webapp:/usr/share/nginx/html
 
-  # ── App 3: SAML 2.0 (Node.js/Express backend) ─────────────────────────────
+  # ── App 3: SAML 2.0 (Deno backend — pure Deno, no Node/Express) ────────────
   # index.html is volume-mounted for live browser refresh on edits.
-  # server.js changes require a container restart: podman-compose restart app3-saml
+  # server.ts changes require a container rebuild:
+  #   podman-compose build app3-saml && podman-compose up -d app3-saml
   app3-saml:
     build: ./app3-saml
     ports:
       - "3003:3003"
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
     networks:
       - keycloak-net
     depends_on:
@@ -125,3 +128,51 @@ services:
         condition: service_started
     volumes:
       - ./app5-groups/webapp:/usr/share/nginx/html
+
+  # ── App 6: Mobile Client PKCE Flow Demo (Deno backend) ──────────────────────
+  # Interactive PKCE flow visualizer with Swagger-like request/response inspector.
+  # Demonstrates the recommended auth pattern for mobile and native apps.
+  #
+  # index.html is volume-mounted for live browser-refresh on edits.
+  # server.ts changes require container restart: podman-compose restart app6-mobile-pkce
+  app6-mobile-pkce:
+    build: ./app6-mobile-pkce
+    ports:
+      - "3006:3006"
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+    networks:
+      - keycloak-net
+    depends_on:
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./app6-mobile-pkce/index.html:/app/index.html
+
+  # ── App 7: Azure AD / Microsoft Entra ID Login (Deno backend) ───────────────
+  # Demonstrates OAuth2 authorization-code flow with PKCE against Microsoft
+  # Entra ID.  After successful login, the Microsoft user profile (id_token
+  # claims) is displayed — no Keycloak involvement.
+  #
+  # REQUIRED SETUP: Register an App in portal.azure.com and set:
+  #   AZURE_CLIENT_ID     — Application (client) ID
+  #   AZURE_CLIENT_SECRET — Client secret value
+  #   AZURE_TENANT_ID     — Directory (tenant) ID  (or "common")
+  #
+  # The app starts even without credentials and shows a setup guide on the UI.
+  app7-azure-ad:
+    build: ./app7-azure-ad
+    ports:
+      - "3007:3007"
+    environment:
+      # Replace with your Azure App Registration values:
+      AZURE_CLIENT_ID:     ""
+      AZURE_CLIENT_SECRET: ""
+      AZURE_TENANT_ID:     "common"
+    networks:
+      - keycloak-net
+    depends_on:
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./app7-azure-ad/index.html:/app/index.html

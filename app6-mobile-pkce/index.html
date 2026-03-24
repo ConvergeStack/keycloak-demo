@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App 6 — Mobile PKCE Flow · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --text-2: #334155; --text-muted: #64748b; --text-faint: #94a3b8;
+      --primary: #3b82f6; --primary-dark: #2563eb; --primary-light: #dbeafe;
+      --success: #10b981; --success-light: #dcfce7;
+      --warning: #f59e0b; --warning-light: #fef3c7;
+      --danger: #ef4444; --danger-light: #fee2e2;
+      --nav-bg: #0f172a; --code-bg: #1e293b; --code-text: #e2e8f0;
+      --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: .9375rem; line-height: 1.6; }
+
+    nav { background: var(--nav-bg); padding: 0 1.5rem; display: flex; align-items: center; gap: .75rem; height: 54px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+    .nav-brand { display: flex; align-items: center; gap: .45rem; color: #fff; font-weight: 700; font-size: .875rem; white-space: nowrap; text-decoration: none; flex-shrink: 0; }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: .2rem; flex: 1; overflow-x: auto; }
+    .nav-links a { display: flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 5px; color: #94a3b8; text-decoration: none; font-size: .775rem; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s; }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip { display: flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+
+    .main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem 1.1rem; border: none; border-radius: 6px; font-size: .875rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-secondary { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border-strong); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .alert { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-radius: 6px; font-size: .875rem; margin-bottom: 1rem; }
+    .alert-error { background: var(--danger-light); color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success { background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
+
+    /* Flow Steps */
+    .flow-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .step-box { padding: 1rem; border: 2px solid var(--border); border-radius: 6px; text-align: center; transition: all .2s; }
+    .step-box.active { border-color: var(--primary); background: var(--primary-light); }
+    .step-box.done { border-color: var(--success); background: var(--success-light); }
+    .step-num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--border); color: var(--text); font-weight: 700; margin-bottom: .35rem; }
+    .step-box.active .step-num { background: var(--primary); color: #fff; }
+    .step-box.done .step-num { background: var(--success); color: #fff; }
+    .step-title { font-size: .8rem; font-weight: 600; }
+
+    /* Request/Response Inspector */
+    .inspector { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    .inspector-pane { background: var(--code-bg); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+    .inspector-header { background: var(--nav-bg); color: var(--code-text); padding: .65rem 1rem; font-size: .8rem; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .inspector-content { flex: 1; overflow-y: auto; padding: 1rem; font-family: 'SF Mono','Monaco',monospace; font-size: .75rem; color: var(--code-text); line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 400px; }
+
+    .method-badge { display: inline-block; padding: .15rem .5rem; border-radius: 4px; font-size: .75rem; font-weight: 700; color: #fff; margin-right: .5rem; }
+    .method-get { background: #3b82f6; }
+    .method-post { background: #8b5cf6; }
+    .method-put { background: #f59e0b; }
+
+    .status-badge { display: inline-block; padding: .15rem .5rem; border-radius: 4px; font-size: .75rem; font-weight: 700; }
+    .status-2xx { background: var(--success-light); color: var(--success); }
+    .status-4xx { background: var(--danger-light); color: var(--danger); }
+
+    .field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: 1rem; }
+    .field label { font-size: .8rem; font-weight: 700; color: var(--text-2); }
+    .field input, .field textarea { padding: .45rem .75rem; border: 1px solid var(--border-strong); border-radius: 6px; font-size: .875rem; color: var(--text); background: var(--surface); font-family: inherit; width: 100%; }
+    .field textarea { font-family: 'SF Mono',monospace; font-size: .8rem; min-height: 80px; }
+    .field input:focus, .field textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+
+    .actions { display: flex; gap: .75rem; margin-top: 1.5rem; flex-wrap: wrap; }
+    .action-group { display: flex; gap: .5rem; }
+
+    .token-display { background: var(--code-bg); padding: 1rem; border-radius: 6px; margin-top: .875rem; overflow-x: auto; }
+    .token-label { display: block; font-size: .75rem; font-weight: 700; color: var(--code-text); margin-bottom: .5rem; }
+    .token-value { font-family: 'SF Mono',monospace; font-size: .7rem; color: #60a5fa; word-break: break-all; }
+
+    .info-box { background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid var(--primary); border-radius: 6px; padding: 1rem; font-size: .875rem; color: #1e40af; line-height: 1.65; margin-top: 1rem; }
+
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    [x-cloak] { display: none !important; }
+    @media (max-width: 900px) { .flow-steps { grid-template-columns: repeat(2, 1fr); } .inspector { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { nav { padding: 0 1rem; } .main { padding: 1rem; } .flow-steps { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div x-data="app()" x-init="init()" x-cloak>
+
+  <!-- Navigation -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+<a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+      <a href="http://localhost:3006" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        App6 Mobile
+      </a>
+      <a href="http://localhost:3007">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App7 Azure AD
+      </a>
+    </div>
+    <div class="nav-right">
+      <span class="auth-chip" :class="{ on: authenticated, off: !authenticated }">
+        <span x-text="authenticated ? '✓ Authenticated' : '✗ No auth'"></span>
+      </span>
+    </div>
+  </nav>
+
+  <div class="main">
+    <!-- Header -->
+    <div>
+      <h1 style="font-size: 1.5rem; margin-bottom: .5rem;">📱 App 6 — Mobile Client PKCE Flow</h1>
+      <p style="color: var(--text-muted);">Interactive demonstration of OAuth2 PKCE (Proof Key for Code Exchange) — the recommended authentication flow for mobile and native applications.</p>
+    </div>
+
+    <!-- Error/Success alerts -->
+    <template x-if="errorMessage">
+      <div class="alert alert-error" @click="errorMessage = ''">
+        <span>⚠️ <strong>Error:</strong></span>
+        <span x-text="errorMessage"></span>
+      </div>
+    </template>
+
+    <!-- Flow Progress -->
+    <div>
+      <h2 style="font-size: 1.125rem; margin-bottom: 1rem;">PKCE Flow Steps</h2>
+      <div class="flow-steps">
+        <div class="step-box" :class="{ active: currentStep === 1, done: currentStep > 1 }">
+          <div class="step-num">1</div>
+          <div class="step-title">Generate Challenge</div>
+        </div>
+        <div class="step-box" :class="{ active: currentStep === 2, done: currentStep > 2 }">
+          <div class="step-num">2</div>
+          <div class="step-title">Redirect to Auth</div>
+        </div>
+        <div class="step-box" :class="{ active: currentStep === 3, done: currentStep > 3 }">
+          <div class="step-num">3</div>
+          <div class="step-title">Exchange Code</div>
+        </div>
+        <div class="step-box" :class="{ active: currentStep === 4, done: currentStep > 4 }">
+          <div class="step-num">4</div>
+          <div class="step-title">Access Granted</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 1: PKCE Start -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><path d="M12 1v6m0 6v6"/><path d="M4.22 4.22l4.24 4.24m2.12 2.12l4.24 4.24"/><path d="M1 12h6m6 0h6"/><path d="M4.22 19.78l4.24-4.24m2.12-2.12l4.24-4.24"/><path d="M19.78 19.78l-4.24-4.24m-2.12-2.12l-4.24-4.24"/><path d="M19.78 4.22l-4.24 4.24m-2.12 2.12l-4.24 4.24"/><path d="M19 12h-6m-6 0H1"/></svg>
+        Step 1 — Generate PKCE Challenge
+      </div>
+      <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: .9rem;">
+        Generate a random <strong>code verifier</strong> and compute its SHA-256 hash as the <strong>code challenge</strong>.
+        The verifier is stored locally (never sent to Keycloak until step 3).
+      </p>
+      <div class="actions">
+        <button class="btn btn-primary" @click="startPKCE()" :disabled="loading">
+          <span x-show="!loading">🔐 Generate Challenge</span>
+          <span x-show="loading"><div class="spinner"></div>Generating...</span>
+        </button>
+        <button class="btn btn-secondary" @click="resetFlow()" x-show="pkceStarted">↻ Reset</button>
+      </div>
+      <template x-if="pkceStarted">
+        <div class="inspector">
+          <div class="inspector-pane">
+            <div class="inspector-header">📤 Generated Values</div>
+            <div class="inspector-content">Code Verifier:
+<span style="color: #60a5fa;" x-text="codeVerifier.substring(0, 50) + '...'"></span>
+
+Code Challenge:
+<span style="color: #34d399;" x-text="codeChallenge"></span>
+
+State (CSRF Token):
+<span style="color: #fbbf24;" x-text="state"></span></div>
+          </div>
+          <div class="inspector-pane">
+            <div class="inspector-header">ℹ️ What Happens Next</div>
+            <div class="inspector-content">1. Code challenge is sent to Keycloak
+2. Verifier is stored in memory
+3. User redirects to login
+4. After login, Keycloak returns an auth code
+5. Code + verifier exchanged for tokens</div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Step 2: Authorization URL -->
+    <div class="card" x-show="pkceStarted">
+      <div class="card-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        Step 2 — Authorization URL
+      </div>
+      <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: .9rem;">
+        This is the URL your mobile app would redirect to. In a real app, the OS would open Keycloak's login screen.
+        Here, we'll simulate receiving an authorization code.
+      </p>
+      <div class="token-display">
+        <div class="token-label">🔗 Authorization URL:</div>
+        <div class="token-value" x-text="authUrl" style="word-break: break-all;"></div>
+      </div>
+      <div style="margin-top: 1rem;">
+        <label class="field">
+          <label>Simulate Authorization Code (paste from Keycloak or use demo code):</label>
+          <input type="text" x-model="authCode" placeholder="eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..." style="font-size: .8rem;">
+        </label>
+        <p style="font-size: .8rem; color: var(--text-muted); margin-top: .5rem;">
+          💡 Tip: In a real mobile app, you'd handle the redirect URI callback. For this demo, copy an actual code from Keycloak or use a test value.
+        </p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" @click="exchangeCode()" :disabled="!authCode || loading">
+          <span x-show="!loading">💱 Exchange Code for Tokens</span>
+          <span x-show="loading"><div class="spinner"></div>Exchanging...</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step 3: Token Exchange & Display -->
+    <div class="card" x-show="tokensReceived">
+      <div class="card-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Step 3 — Tokens Received
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+          <h3 style="font-size: .9rem; font-weight: 700; margin-bottom: .5rem;">🎟️ Access Token</h3>
+          <div class="token-display" style="max-height: 150px;">
+            <div class="token-value" x-text="accessToken.substring(0, 80) + '...'"></div>
+          </div>
+        </div>
+        <div x-show="refreshToken">
+          <h3 style="font-size: .9rem; font-weight: 700; margin-bottom: .5rem;">🔄 Refresh Token</h3>
+          <div class="token-display" style="max-height: 150px;">
+            <div class="token-value" x-text="refreshToken.substring(0, 80) + '...'"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div>
+          <h3 style="font-size: .9rem; font-weight: 700; margin-bottom: .5rem;">📋 Access Token Payload</h3>
+          <div class="token-display" style="max-height: 250px; font-size: .7rem;">
+            <div x-text="JSON.stringify(accessTokenPayload, null, 2)"></div>
+          </div>
+        </div>
+        <div x-show="refreshTokenPayload">
+          <h3 style="font-size: .9rem; font-weight: 700; margin-bottom: .5rem;">📋 Refresh Token Payload</h3>
+          <div class="token-display" style="max-height: 250px; font-size: .7rem;">
+            <div x-text="JSON.stringify(refreshTokenPayload, null, 2)"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top: 1.5rem;">
+        <button class="btn btn-primary" @click="refreshAccessToken()" :disabled="!refreshToken || loading" x-show="refreshToken">
+          <span x-show="!loading">🔄 Refresh Access Token</span>
+          <span x-show="loading"><div class="spinner"></div>Refreshing...</span>
+        </button>
+        <button class="btn btn-secondary" @click="copyToClipboard(accessToken)">📋 Copy Access Token</button>
+      </div>
+    </div>
+
+    <!-- Info Box -->
+    <div class="info-box">
+      <strong>Why PKCE for Mobile?</strong><br>
+      • Code verifier never exposed (only challenge sent to auth server)<br>
+      • Authorization code alone is useless without the verifier<br>
+      • No client secret required (suitable for public/native apps)<br>
+      • Recommended by OAuth 2.0 security best practices for mobile/desktop apps
+    </div>
+  </div>
+
+</div>
+
+<script>
+function app() {
+  return {
+    currentStep: 1,
+    authenticated: false,
+    loading: false,
+    errorMessage: '',
+
+    // PKCE values
+    pkceStarted: false,
+    codeVerifier: '',
+    codeChallenge: '',
+    state: '',
+    authUrl: '',
+    authCode: '',
+
+    // Token values
+    tokensReceived: false,
+    accessToken: '',
+    refreshToken: '',
+    accessTokenPayload: {},
+    refreshTokenPayload: {},
+
+    init() {
+      // Load any saved session from localStorage (optional)
+      const saved = localStorage.getItem('app6_session');
+      if (saved) {
+        const session = JSON.parse(saved);
+        this.tokensReceived = true;
+        this.accessToken = session.accessToken;
+        this.refreshToken = session.refreshToken;
+        this.accessTokenPayload = session.accessTokenPayload;
+        this.refreshTokenPayload = session.refreshTokenPayload;
+        this.authenticated = true;
+        this.currentStep = 4;
+      }
+    },
+
+    async startPKCE() {
+      this.loading = true;
+      this.errorMessage = '';
+      try {
+        const resp = await fetch('/api/pkce/start', { method: 'POST' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? 'Failed to start PKCE');
+
+        this.codeVerifier = data.verifier;
+        this.codeChallenge = data.challenge;
+        this.state = data.state;
+        this.authUrl = data.authUrl;
+        this.pkceStarted = true;
+        this.currentStep = 2;
+      } catch (e) {
+        this.errorMessage = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async exchangeCode() {
+      this.loading = true;
+      this.errorMessage = '';
+      try {
+        const resp = await fetch('/api/pkce/exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: this.authCode, verifier: this.codeVerifier })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? 'Exchange failed');
+
+        this.accessToken = data.accessToken;
+        this.refreshToken = data.refreshToken;
+        this.accessTokenPayload = data.accessTokenPayload;
+        this.refreshTokenPayload = data.refreshTokenPayload;
+        this.tokensReceived = true;
+        this.authenticated = true;
+        this.currentStep = 4;
+
+        // Save to localStorage
+        localStorage.setItem('app6_session', JSON.stringify({
+          accessToken: this.accessToken,
+          refreshToken: this.refreshToken,
+          accessTokenPayload: this.accessTokenPayload,
+          refreshTokenPayload: this.refreshTokenPayload
+        }));
+      } catch (e) {
+        this.errorMessage = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async refreshAccessToken() {
+      this.loading = true;
+      this.errorMessage = '';
+      try {
+        const resp = await fetch('/api/pkce/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: this.refreshToken })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? 'Refresh failed');
+
+        this.accessToken = data.accessToken;
+        this.refreshToken = data.refreshToken;
+        this.accessTokenPayload = data.accessTokenPayload;
+
+        localStorage.setItem('app6_session', JSON.stringify({
+          accessToken: this.accessToken,
+          refreshToken: this.refreshToken,
+          accessTokenPayload: this.accessTokenPayload,
+          refreshTokenPayload: this.refreshTokenPayload
+        }));
+      } catch (e) {
+        this.errorMessage = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    resetFlow() {
+      this.pkceStarted = false;
+      this.tokensReceived = false;
+      this.authenticated = false;
+      this.codeVerifier = '';
+      this.codeChallenge = '';
+      this.state = '';
+      this.authUrl = '';
+      this.authCode = '';
+      this.accessToken = '';
+      this.refreshToken = '';
+      this.accessTokenPayload = {};
+      this.refreshTokenPayload = {};
+      this.currentStep = 1;
+      localStorage.removeItem('app6_session');
+    },
+
+    copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Copied to clipboard!');
+      });
+    }
+  };
+}
+</script>
+</body>
+</html>

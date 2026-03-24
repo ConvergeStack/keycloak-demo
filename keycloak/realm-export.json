@@ -120,18 +120,6 @@
       "emailVerified": true,
       "credentials": [{ "type": "password", "value": "Demo1234!", "temporary": false }],
       "groups": ["/operations"]
-    },
-    {
-      "id": "user-admin-api",
-      "username": "admin-api",
-      "email": "admin-api@demo.local",
-      "firstName": "Admin",
-      "lastName": "API",
-      "enabled": true,
-      "emailVerified": true,
-      "credentials": [{ "type": "password", "value": "AdminApi1234!", "temporary": false }],
-      "realmRoles": ["admin"],
-      "groups": []
     }
   ],
   "clients": [
@@ -233,10 +221,17 @@
         "saml.server.signature": "true",
         "saml.signature.algorithm": "RSA_SHA256",
         "saml.signing.certificate": "",
-        "saml_name_id_format": "email",
-        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#"
+        "saml_name_id_format": "username",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#",
+        "saml.assertion.signature": "false",
+        "saml.encrypt": "false",
+        "saml.allow.ecp.flow": "false",
+        "saml.server.signature.keyinfo.ext": "false"
       },
-      "redirectUris": ["http://localhost:3003/*"],
+      "redirectUris": [
+        "http://localhost:3003/*",
+        "http://localhost:3003/saml/acs"
+      ],
       "adminUrl": "http://localhost:3003/",
       "baseUrl": "http://localhost:3003/",
       "protocolMappers": [
@@ -310,6 +305,43 @@
       "protocolMappers": [
         {
           "id": "mapper-app5-groups",
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "client-mobile-pkce-app",
+      "clientId": "mobile-pkce-app",
+      "name": "Mobile PKCE App (App 6)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3006/*",
+        "http://localhost:3006/callback"
+      ],
+      "webOrigins": ["http://localhost:3006"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3006/*"
+      },
+      "protocolMappers": [
+        {
+          "id": "mapper-mobile-pkce-groups",
           "name": "groups",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-group-membership-mapper",
