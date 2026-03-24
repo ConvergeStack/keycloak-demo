@@ -1,0 +1,732 @@
+/* =============================================================================
+   Enterprise Pro — Keycloak Login Theme
+   Light mode only · Minimal · Professional
+   ============================================================================= */
+
+/* ── Reset ─────────────────────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Design Tokens ─────────────────────────────────────────────────────────── */
+:root {
+  /* Brand */
+  --ep-brand:           #0F172A;   /* Slate 900  — left panel bg   */
+  --ep-brand-dark:      #1E293B;   /* Slate 800  — hover states    */
+  --ep-accent:          #2563EB;   /* Blue 600   — links & focus   */
+  --ep-accent-hover:    #1D4ED8;   /* Blue 700   — link hover      */
+
+  /* Surfaces */
+  --ep-bg:              #F8FAFC;   /* Slate 50   — page background */
+  --ep-surface:         #FFFFFF;   /* Pure white — form panel      */
+
+  /* Text */
+  --ep-text-primary:    #0F172A;   /* Slate 900  */
+  --ep-text-secondary:  #475569;   /* Slate 600  */
+  --ep-text-muted:      #94A3B8;   /* Slate 400  */
+  --ep-text-on-brand:   #FFFFFF;
+  --ep-text-on-brand-sub: rgba(255, 255, 255, 0.55);
+
+  /* Borders */
+  --ep-border:          #E2E8F0;   /* Slate 200  */
+  --ep-border-hover:    #CBD5E1;   /* Slate 300  */
+  --ep-border-focus:    #2563EB;   /* Blue 600   */
+  --ep-border-error:    #EF4444;   /* Red 500    */
+
+  /* Status colours */
+  --ep-error:           #DC2626;
+  --ep-error-bg:        #FEF2F2;
+  --ep-error-border:    #FECACA;
+  --ep-success:         #16A34A;
+  --ep-success-bg:      #F0FDF4;
+  --ep-success-border:  #BBF7D0;
+  --ep-warning:         #D97706;
+  --ep-warning-bg:      #FFFBEB;
+  --ep-warning-border:  #FDE68A;
+  --ep-info:            #2563EB;
+  --ep-info-bg:         #EFF6FF;
+  --ep-info-border:     #BFDBFE;
+
+  /* Shape */
+  --ep-radius-xs:       4px;
+  --ep-radius-sm:       8px;
+  --ep-radius:          12px;
+  --ep-radius-lg:       16px;
+
+  /* Motion */
+  --ep-transition:      150ms ease;
+
+  /* Typography */
+  --ep-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ── Base ──────────────────────────────────────────────────────────────────── */
+html {
+  height: 100%;
+  font-size: 15px;
+}
+
+body {
+  height: 100%;
+  font-family: var(--ep-font);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ep-text-primary);
+  background: var(--ep-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Two-Column Layout ─────────────────────────────────────────────────────── */
+.ep-layout {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ── Brand Panel (left) ────────────────────────────────────────────────────── */
+.ep-brand {
+  width: 400px;
+  flex-shrink: 0;
+  background: var(--ep-brand);
+  display: flex;
+  flex-direction: column;
+  padding: 48px 40px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Subtle glow accents — purely decorative */
+.ep-brand::before,
+.ep-brand::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ep-brand::before {
+  width: 560px;
+  height: 560px;
+  top: -30%;
+  right: -40%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.14) 0%, transparent 68%);
+}
+
+.ep-brand::after {
+  width: 440px;
+  height: 440px;
+  bottom: -25%;
+  left: -25%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.09) 0%, transparent 68%);
+}
+
+.ep-brand__inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+
+/* Logomark */
+.ep-brand__mark {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 32px;
+}
+
+.ep-brand__name {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--ep-text-on-brand);
+  letter-spacing: -0.3px;
+  margin-bottom: 6px;
+}
+
+.ep-brand__tagline {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ep-text-on-brand-sub);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+/* Feature list — shown in the lower half of the brand panel */
+.ep-brand__features {
+  margin-top: auto;
+  padding-top: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ep-brand__feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.70);
+  font-size: 13.5px;
+}
+
+.ep-brand__feature-icon {
+  width: 30px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.ep-brand__footer {
+  position: relative;
+  z-index: 1;
+  margin-top: 40px;
+}
+
+.ep-brand__footer p {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.25);
+}
+
+/* ── Form Panel (right) ────────────────────────────────────────────────────── */
+.ep-form-panel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 40px;
+  background: var(--ep-surface);
+  overflow-y: auto;
+}
+
+.ep-form-container {
+  width: 100%;
+  max-width: 380px;
+}
+
+/* ── Page Header ───────────────────────────────────────────────────────────── */
+.ep-form-header {
+  margin-bottom: 28px;
+}
+
+.ep-page-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ep-text-primary);
+  letter-spacing: -0.4px;
+  margin-bottom: 5px;
+}
+
+.ep-page-subtitle {
+  font-size: 14px;
+  color: var(--ep-text-secondary);
+  font-weight: 400;
+}
+
+/* ── Alert Banners ─────────────────────────────────────────────────────────── */
+.ep-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--ep-radius-sm);
+  border: 1px solid;
+  margin-bottom: 22px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.ep-alert--error   { background: var(--ep-error-bg);   color: var(--ep-error);   border-color: var(--ep-error-border);   }
+.ep-alert--success { background: var(--ep-success-bg); color: var(--ep-success); border-color: var(--ep-success-border); }
+.ep-alert--warning { background: var(--ep-warning-bg); color: var(--ep-warning); border-color: var(--ep-warning-border); }
+.ep-alert--info    { background: var(--ep-info-bg);    color: var(--ep-info);    border-color: var(--ep-info-border);    }
+
+.ep-alert__icon { flex-shrink: 0; margin-top: 1px; }
+.ep-alert__text { flex: 1; }
+
+/* ── HTML root marker (used for future light/dark targeting if needed) ───── */
+.ep-html { color-scheme: light; }
+
+/* ── Form body — vertical stack that wraps every field group ────────────── */
+.ep-form-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Form Fields ───────────────────────────────────────────────────────────── */
+.ep-field {
+  margin-bottom: 16px;
+}
+
+.ep-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ep-text-primary);
+  margin-bottom: 6px;
+  letter-spacing: 0.05px;
+}
+
+.ep-required {
+  color: var(--ep-error);
+  margin-left: 2px;
+}
+
+/* Text / Email / Password inputs */
+.ep-input {
+  display: block;
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  font-family: var(--ep-font);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ep-text-primary);
+  background: var(--ep-surface);
+  border: 1.5px solid var(--ep-border);
+  border-radius: var(--ep-radius-sm);
+  outline: none;
+  transition: border-color var(--ep-transition), box-shadow var(--ep-transition);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ep-input::placeholder   { color: var(--ep-text-muted); }
+.ep-input:hover          { border-color: var(--ep-border-hover); }
+.ep-input:focus          { border-color: var(--ep-border-focus); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+.ep-input.is-error       { border-color: var(--ep-border-error); }
+.ep-input.is-error:focus { border-color: var(--ep-border-error); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12); }
+
+.ep-field-error {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ep-error);
+}
+
+/* Password toggle wrapper */
+.ep-password-wrap {
+  position: relative;
+}
+
+.ep-password-wrap .ep-input {
+  padding-right: 42px;
+}
+
+.ep-pw-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--ep-text-muted);
+  padding: 3px;
+  border-radius: var(--ep-radius-xs);
+  display: flex;
+  align-items: center;
+  transition: color var(--ep-transition);
+}
+
+.ep-pw-toggle:hover { color: var(--ep-text-secondary); }
+
+/* Select dropdown */
+.ep-select {
+  display: block;
+  width: 100%;
+  height: 42px;
+  padding: 0 36px 0 14px;
+  font-family: var(--ep-font);
+  font-size: 14px;
+  color: var(--ep-text-primary);
+  background: var(--ep-surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2394A3B8' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  border: 1.5px solid var(--ep-border);
+  border-radius: var(--ep-radius-sm);
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color var(--ep-transition);
+}
+
+.ep-select:hover { border-color: var(--ep-border-hover); }
+.ep-select:focus { border-color: var(--ep-border-focus); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+
+/* ── Checkbox ──────────────────────────────────────────────────────────────── */
+.ep-checkbox-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.ep-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13.5px;
+  color: var(--ep-text-secondary);
+}
+
+.ep-checkbox {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--ep-border);
+  border-radius: var(--ep-radius-xs);
+  cursor: pointer;
+  accent-color: var(--ep-accent);
+  flex-shrink: 0;
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────────── */
+.ep-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 42px;
+  padding: 0 20px;
+  font-family: var(--ep-font);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  border-radius: var(--ep-radius-sm);
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  outline: none;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--ep-transition), border-color var(--ep-transition), box-shadow var(--ep-transition);
+}
+
+.ep-btn:focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+}
+
+/* Primary — dark slate fill */
+.ep-btn--primary {
+  background: var(--ep-brand);
+  color: #fff;
+  border-color: var(--ep-brand);
+}
+
+.ep-btn--primary:hover  { background: var(--ep-brand-dark); border-color: var(--ep-brand-dark); }
+.ep-btn--primary:active { background: #334155; }
+
+/* Secondary — outlined */
+.ep-btn--secondary {
+  background: transparent;
+  color: var(--ep-text-primary);
+  border-color: var(--ep-border);
+}
+
+.ep-btn--secondary:hover { background: var(--ep-bg); border-color: var(--ep-border-hover); }
+
+/* ── Links ─────────────────────────────────────────────────────────────────── */
+.ep-link {
+  color: var(--ep-accent);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: color var(--ep-transition);
+}
+
+.ep-link:hover { color: var(--ep-accent-hover); text-decoration: underline; }
+
+/* Ghost button (looks like a link, behaves like a button) */
+.ep-link-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--ep-accent);
+  font-family: var(--ep-font);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 0;
+  transition: color var(--ep-transition);
+}
+
+.ep-link-btn:hover { color: var(--ep-accent-hover); text-decoration: underline; }
+
+/* ── Divider ───────────────────────────────────────────────────────────────── */
+.ep-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ep-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ep-divider::before,
+.ep-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ep-border);
+}
+
+/* ── Social / External Providers ───────────────────────────────────────────── */
+.ep-social-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ep-social-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 16px;
+  background: var(--ep-surface);
+  border: 1.5px solid var(--ep-border);
+  border-radius: var(--ep-radius-sm);
+  font-family: var(--ep-font);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ep-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  width: 100%;
+  transition: background var(--ep-transition), border-color var(--ep-transition);
+}
+
+.ep-social-btn:hover { background: var(--ep-bg); border-color: var(--ep-border-hover); }
+
+/* ── Form Footer (register / back to login links) ──────────────────────────── */
+.ep-form-footer {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--ep-text-secondary);
+}
+
+.ep-form-info {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ep-border);
+  font-size: 13.5px;
+  color: var(--ep-text-secondary);
+  text-align: center;
+}
+
+/* ── "Try Another Way" link ────────────────────────────────────────────────── */
+.ep-another-way {
+  margin-top: 16px;
+  text-align: center;
+}
+
+/* ── OTP Input ─────────────────────────────────────────────────────────────── */
+.ep-otp-hint {
+  font-size: 14px;
+  color: var(--ep-text-secondary);
+  margin-bottom: 22px;
+  line-height: 1.6;
+}
+
+.ep-otp-input {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 6px;
+  text-align: center;
+  height: 54px;
+}
+
+/* Credential selector (multiple OTP devices) */
+.ep-credential-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.ep-credential-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1.5px solid var(--ep-border);
+  border-radius: var(--ep-radius-sm);
+  cursor: pointer;
+  transition: border-color var(--ep-transition), background var(--ep-transition);
+}
+
+.ep-credential-option:has(input:checked) {
+  border-color: var(--ep-accent);
+  background: var(--ep-info-bg);
+}
+
+.ep-credential-option input[type="radio"] {
+  accent-color: var(--ep-accent);
+  flex-shrink: 0;
+}
+
+.ep-credential-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ep-text-primary);
+}
+
+/* ── TOTP Setup ────────────────────────────────────────────────────────────── */
+.ep-totp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.ep-totp-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.ep-totp-step-num {
+  width: 24px;
+  height: 24px;
+  background: var(--ep-brand);
+  color: #fff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ep-totp-step-body {
+  flex: 1;
+  font-size: 13.5px;
+  color: var(--ep-text-secondary);
+  line-height: 1.6;
+}
+
+.ep-totp-step-body strong { color: var(--ep-text-primary); font-weight: 600; }
+
+.ep-totp-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
+  background: var(--ep-bg);
+  border: 1px solid var(--ep-border);
+  border-radius: var(--ep-radius);
+  margin: 8px 0;
+}
+
+.ep-totp-qr img { width: 150px; height: 150px; }
+
+.ep-totp-secret {
+  padding: 9px 12px;
+  background: var(--ep-bg);
+  border: 1px solid var(--ep-border);
+  border-radius: var(--ep-radius-xs);
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12.5px;
+  color: var(--ep-text-primary);
+  letter-spacing: 1.5px;
+  word-break: break-all;
+  text-align: center;
+  margin: 4px 0;
+}
+
+/* ── Info Box (inline contextual note) ─────────────────────────────────────── */
+.ep-info-box {
+  background: var(--ep-bg);
+  border: 1px solid var(--ep-border);
+  border-radius: var(--ep-radius);
+  padding: 14px 16px;
+  font-size: 13.5px;
+  color: var(--ep-text-secondary);
+  line-height: 1.65;
+}
+
+/* ── Centered State Pages (error / info / expired) ─────────────────────────── */
+.ep-state-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 0 4px;
+}
+
+.ep-state-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.ep-state-icon--error   { background: var(--ep-error-bg);   color: var(--ep-error);   }
+.ep-state-icon--success { background: var(--ep-success-bg); color: var(--ep-success); }
+.ep-state-icon--warning { background: var(--ep-warning-bg); color: var(--ep-warning); }
+.ep-state-icon--info    { background: var(--ep-info-bg);    color: var(--ep-info);    }
+
+.ep-state-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ep-text-primary);
+  letter-spacing: -0.3px;
+  margin-bottom: 8px;
+}
+
+.ep-state-body {
+  font-size: 14px;
+  color: var(--ep-text-secondary);
+  line-height: 1.65;
+  margin-bottom: 28px;
+  max-width: 320px;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .ep-layout { flex-direction: column; }
+
+  .ep-brand {
+    width: 100%;
+    padding: 24px 28px;
+    min-height: auto;
+  }
+
+  /* Collapse brand panel to a compact header on mobile */
+  .ep-brand__inner    { flex-direction: row; align-items: center; gap: 14px; }
+  .ep-brand__mark     { width: 36px; height: 36px; margin-bottom: 0; }
+  .ep-brand__features { display: none; }
+  .ep-brand__footer   { display: none; }
+  .ep-brand__tagline  { display: none; }
+
+  .ep-form-panel { padding: 32px 24px; }
+}
+
+@media (max-width: 480px) {
+  .ep-form-panel  { padding: 24px 16px; align-items: flex-start; }
+  .ep-page-title  { font-size: 20px; }
+}

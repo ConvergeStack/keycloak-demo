@@ -235,7 +235,12 @@ keycloak-demo/
 │   ├── Dockerfile               # FROM nginx:alpine
 │   └── webapp/index.html        # Group RBAC UI
 ├── keycloak/
-│   └── realm-export.json        # Reference only (not auto-imported)
+│   ├── realm-export.json        # Reference only (not auto-imported)
+│   └── themes/
+│       ├── README.md            # ← Theme onboarding guide — start here
+│       ├── enterprise-pro/      # Fully custom UI (dark brand panel + white form)
+│       ├── enterprise-tokens/   # Token-system base (extends official KC v2 theme)
+│       └── demo-client-brand/   # Example child brand (copy for new clients)
 └── .claude/
     └── docs/                    # Per-app technical documentation (see below)
 ```
@@ -254,5 +259,6 @@ Detailed technical documentation for each component — flow internals, token cl
 | [`app3-saml.md`](.claude/docs/app3-saml.md) | SAML 2.0 SP backend routes and assertion handling |
 | [`app4-admin-api.md`](.claude/docs/app4-admin-api.md) | Deno token proxy architecture, Admin REST API reference |
 | [`app5-groups.md`](.claude/docs/app5-groups.md) | Group role inheritance and permission matrix design |
+| [`keycloak/themes/README.md`](keycloak/themes/README.md) | Login theme architecture, token reference, and client onboarding guide |
 
 > **Note on `.claude/`:** This directory contains technical context files used during AI-assisted development of this project. They double as human-readable documentation and are worth reading if you're extending the POC.

@@ -1,0 +1,126 @@
+/* =============================================================================
+   tokens-override.css  —  CLIENT BRAND OVERRIDES TEMPLATE
+
+   This file lives in enterprise-tokens as an empty placeholder.
+   Child themes replace it with their own version.
+
+   HOW TO USE:
+     1. Copy this entire file into your client theme:
+        keycloak/themes/<your-client>/login/resources/css/tokens-override.css
+
+     2. Uncomment any token line and set your value.
+        Anything left commented → the enterprise-tokens default applies.
+
+     3. You only need to include the tokens that actually change.
+        There is no penalty for leaving 90% of them commented out.
+
+   EXAMPLE — a client that only changes brand color + font:
+   ┌─────────────────────────────────────────────────────┐
+   │ :root {                                             │
+   │   --kcep-color-primary:       #e63946;             │
+   │   --kcep-color-primary-hover: #c1121f;             │
+   │   --kcep-font-family:         'Inter', sans-serif; │
+   │ }                                                   │
+   └─────────────────────────────────────────────────────┘
+   That is a complete, valid override file. Everything else inherits the base.
+   ============================================================================= */
+
+:root {
+
+  /* ┌─────────────────────────────────────────────────────────────────────────
+     │ A1 — Brand Colors
+     │ Start here. Changing primary color is usually the single biggest impact.
+     └──────────────────────────────────────────────────────────────────────── */
+
+  /* --kcep-color-primary:              #0066cc; */
+  /* --kcep-color-primary-hover:        #004d99; */
+  /* --kcep-color-primary-active:       #003366; */
+  /* --kcep-color-link:                 #0066cc; */
+  /* --kcep-color-link-hover:           #004d99; */
+  /* --kcep-color-link-visited:         #551a8b; */
+
+
+  /* ┌─────────────────────────────────────────────────────────────────────────
+     │ A2 — Surface & Text
+     └──────────────────────────────────────────────────────────────────────── */
+
+  /* --kcep-color-bg:                   #f0f0f0; */  /* Page background           */
+  /* --kcep-color-surface:              #ffffff; */  /* Card background           */
+  /* --kcep-color-text:                 #151515; */  /* Primary text              */
+  /* --kcep-color-text-muted:           #6a6e73; */  /* Secondary / hint text     */
+  /* --kcep-color-text-disabled:        #aaabac; */  /* Disabled text             */
+  /* --kcep-color-border:               #d2d2d2; */  /* Input / divider borders   */
+  /* --kcep-color-border-strong:        #8a8d90; */  /* Focused borders           */
+
+
+  /* ┌─────────────────────────────────────────────────────────────────────────
+     │ A3 — Status Colors
+     └──────────────────────────────────────────────────────────────────────── */
+
+  /* --kcep-color-danger:               #c9190b; */
+  /* --kcep-color-danger-bg:            #faeae8; */
+  /* --kcep-color-success:              #3e8635; */
+  /* --kcep-color-success-bg:           #f3faf2; */
+  /* --kcep-color-warning:              #f0ab00; */
+  /* --kcep-color-warning-bg:           #fdf7e7; */
+  /* --kcep-color-info:                 #2b9af3; */
+  /* --kcep-color-info-bg:              #e7f3fc; */
+
+
+  /* ┌─────────────────────────────────────────────────────────────────────────
+     │ A4 — Typography
+     │ Tip: to use a Google Font, add a <link> to your realm's login page header
+     │ via Realm Settings → Themes → Login customisation, or add a custom <link>
+     │ tag in template.ftl before uncommenting here.
+     └──────────────────────────────────────────────────────────────────────── */
+
+  /* --kcep-font-family:        'RedHatDisplay', overpass, helvetica, sans-serif; */
+  /* --kcep-font-family-heading:'RedHatDisplay', overpass, helvetica, sans-serif; */
+  /* --kcep-font-family-mono:   'RedHatMono', 'Liberation Mono', menlo, monospace; */
+
+  /* --kcep-font-size-xs:               0.75rem;  */  /* 12px */
+  /* --kcep-font-size-sm:               0.875rem; */  /* 14px */
+  /* --kcep-font-size-md:               1rem;     */  /* 16px — body / inputs */
+  /* --kcep-font-size-lg:               1.125rem; */  /* 18px */
+  /* --kcep-font-size-xl:               1.25rem;  */  /* 20px */
+  /* --kcep-font-size-2xl:              1.5rem;   */  /* 24px — page heading  */
+  /* --kcep-font-size-3xl:              1.75rem;  */  /* 28px */
+
+  /* --kcep-line-height:                1.5;      */
+  /* --kcep-line-height-heading:        1.3;      */
+
+  /* --kcep-font-weight-normal:         400;      */
+  /* --kcep-font-weight-medium:         500;      */
+  /* --kcep-font-weight-bold:           700;      */
+
+
+  /* ┌─────────────────────────────────────────────────────────────────────────
+     │ A5 — Shape
+     │ Set all three to 0 for a flat/square enterprise look.
+     │ Set --kcep-radius-sm to 8px for a modern rounded look.
+     └──────────────────────────────────────────────────────────────────────── */
+
+  /* --kcep-radius-sm:                  3px;  */  /* Inputs, small buttons       */
+  /* --kcep-radius-md:                  6px;  */  /* Cards / modals              */
+  /* --kcep-radius-pill:                30px; */  /* Full-round pill buttons     */
+
+
+  /* ┌─────────────────────────────────────────────────────────────────────────
+     │ A6 — Spacing
+     │ Changing --kcep-spacer-unit scales ALL spacing proportionally.
+     │ Default 4px → compact layout at 3px, airy layout at 5px.
+     └──────────────────────────────────────────────────────────────────────── */
+
+  /* --kcep-spacer-unit:                4px; */
+
+
+  /* ┌─────────────────────────────────────────────────────────────────────────
+     │ A7 — Shadows
+     │ Set to "none" for a completely flat, shadow-free design.
+     └──────────────────────────────────────────────────────────────────────── */
+
+  /* --kcep-shadow-sm:  0 0.0625rem 0.125rem 0 rgba(3,3,3,.12), 0 0 0.125rem 0 rgba(3,3,3,.06); */
+  /* --kcep-shadow-md:  0 0.25rem   0.5rem   0 rgba(3,3,3,.12), 0 0 0.25rem  0 rgba(3,3,3,.06); */
+  /* --kcep-shadow-lg:  0 0.5rem    1rem     0 rgba(3,3,3,.16), 0 0 0.375rem 0 rgba(3,3,3,.08); */
+
+}

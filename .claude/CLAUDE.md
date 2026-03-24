@@ -45,7 +45,12 @@ keycloak-poc/
 ├── podman-compose.yml
 ├── README.md
 ├── keycloak/
-│   └── realm-export.json          ← reference only; import is disabled
+│   ├── realm-export.json          ← reference only; import is disabled
+│   └── themes/
+│       ├── README.md              ← theme onboarding guide and token reference
+│       ├── enterprise-pro/        ← fully custom UI theme (custom FTL + CSS)
+│       ├── enterprise-tokens/     ← token-system base (extends official KC v2)
+│       └── demo-client-brand/     ← example child brand; copy for new clients
 ├── app1-oidc/
 │   ├── Dockerfile                 ← FROM nginx:alpine
 │   └── index.html                 ← ~890 lines, full OIDC flow
@@ -197,3 +202,31 @@ Then restart: `podman-compose up -d keycloak`
 - [App 4 — Admin REST API](.claude/docs/app4-admin-api.md)
 - [App 5 — Group-Based RBAC](.claude/docs/app5-groups.md)
 - [Keycloak Manual Setup Guide](.claude/docs/keycloak-setup.md)
+
+---
+
+## Login Themes
+
+Two custom login themes live in `keycloak/themes/`. Full onboarding instructions,
+token reference, and upgrade notes are in the themes README:
+
+- [Theme Onboarding Guide](keycloak/themes/README.md)
+
+### Theme summary
+
+| Theme | Extends | Use case |
+|---|---|---|
+| `enterprise-pro` | `keycloak` | Fully custom UI — dark brand panel, white form, custom FTL |
+| `enterprise-tokens` | `keycloak` | Token-system base — keeps KC's official layout, exposes CSS variables |
+| `demo-client-brand` | `enterprise-tokens` | Example child brand — copy this to onboard a new client |
+
+### Adding a new client brand (short form)
+
+```bash
+cp -r keycloak/themes/demo-client-brand keycloak/themes/<client-name>
+# Edit keycloak/themes/<client-name>/login/resources/css/tokens-override.css
+# Keycloak Admin → Client → Advanced → Login Theme → <client-name>
+```
+
+See [`keycloak/themes/README.md`](keycloak/themes/README.md) for the full token
+reference and upgrade procedure.

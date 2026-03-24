@@ -17,6 +17,11 @@ services:
       # allowed origins for CORS. Without this, KC cannot determine the
       # origin and returns 403 for cross-origin requests from the demo apps.
       - --hostname=localhost
+    volumes:
+      # Mount the enterprise-pro theme so Keycloak auto-discovers it at startup.
+      # After the container starts, set the login theme to "enterprise-pro" in:
+      #   Keycloak Admin → Realm: enterprise-demo → Realm Settings → Themes → Login Theme
+      - ./keycloak/themes:/opt/keycloak/themes
     environment:
       KC_DB:                       postgres
       # host.containers.internal resolves to the Podman host machine
