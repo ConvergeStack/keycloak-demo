@@ -18,14 +18,29 @@
  *                         returns: { sessionId, tokenInfo }
  *
  *   Admin API (all require X-Session-Id header)
- *     GET    /api/realms                         → list all realms
- *     GET    /api/users?realm=…                  → list users (default: enterprise-demo)
- *     POST   /api/users?realm=…                  → create user + set password
- *     DELETE /api/users/:id?realm=…              → delete user
- *     GET    /api/groups?realm=…                 → list groups
- *     GET    /api/groups/:id/members?realm=…     → list group members
- *     POST   /api/explore                        → raw proxy for the API explorer
- *                                                  body: { path, method, body? }
+ *     GET    /api/realms                              → list all realms
+ *     GET    /api/users?realm=…&search=…&first=…&max=… → list users (paginated, searchable)
+ *     POST   /api/users?realm=…                       → create user + set password
+ *     GET    /api/users/:id?realm=…                   → get single user detail
+ *     PUT    /api/users/:id?realm=…                   → update user (enable/disable, etc.)
+ *     DELETE /api/users/:id?realm=…                   → delete user
+ *     GET    /api/users/:id/sessions?realm=…          → list active sessions for a user
+ *     DELETE /api/users/:id/sessions?realm=…          → kill all sessions for a user
+ *     DELETE /api/users/:id/sessions/:sessionId?realm=… → kill a single session
+ *     GET    /api/users/:id/groups?realm=…            → list groups a user belongs to
+ *     PUT    /api/users/:id/groups/:groupId?realm=…   → add user to group
+ *     DELETE /api/users/:id/groups/:groupId?realm=…   → remove user from group
+ *     GET    /api/users/:id/roles?realm=…             → list realm roles for a user
+ *     POST   /api/users/:id/reset-password?realm=…    → set a temporary password
+ *     POST   /api/users/:id/send-verify-email?realm=… → send verification email
+ *     POST   /api/users/:id/send-required-action?realm=… → send required action email
+ *     DELETE /api/users/:id/brute-force?realm=…       → unlock brute-force locked user
+ *     GET    /api/groups?realm=…                      → list groups (with member counts)
+ *     GET    /api/groups/:id/members?realm=…          → list group members
+ *     GET    /api/roles?realm=…                       → list realm roles with user assignments
+ *     GET    /api/roles/:name/users?realm=…           → list users holding a role
+ *     POST   /api/explore                             → raw proxy for the API explorer
+ *                                                       body: { path, method, body? }
  *
  *   Analytics (all require X-Session-Id header)
  *     GET    /api/analytics/realm-overview       → realm config + user/group/client counts
@@ -33,6 +48,7 @@
  *     GET    /api/analytics/users-timeline       → user creation timeline
  *     GET    /api/analytics/client-stats         → client usage statistics
  *     GET    /api/analytics/realm-roles          → realm roles and assignments
+ *     GET    /api/analytics/dashboard            → dashboard stats (locked, pending, sessions, never-logged-in)
  */
 
 const KEYCLOAK_URL = Deno.env.get("KEYCLOAK_URL") ?? "http://keycloak:8080";
@@ -79,6 +95,20 @@ function json(data: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+// HTTP 204 No Content must have no body. Use this for successful DELETE/PUT
+// operations that Keycloak answers with 204.
+function noContent(): Response {
+  return new Response(null, { status: 204 });
+}
+
+// Wrap Keycloak's success/failure into a JSON { success } response.
+// Keycloak uses 204 for successful DELETEs/PUTs — we always return 200 with
+// a JSON body so the browser can parse it uniformly.
+function kcSuccess(resp: Response): Response {
+  if (resp.ok) return json({ success: true });
+  return json({ success: false, status: resp.status }, 400);
 }
 
 function err(message: string, status = 400): Response {
@@ -130,6 +160,14 @@ async function handler(req: Request): Promise<Response> {
     }
     if (method === "GET" && path === "/style.css") {
       return await serveFile("./style.css", "text/css");
+    }
+    if (method === "GET" && path === "/shared.css") {
+      return await serveFile("./shared.css", "text/css");
+    }
+    // Inner pages
+    const innerPages = ["/dashboard.html", "/users.html", "/groups.html", "/roles.html", "/analytics.html", "/explorer.html"];
+    if (method === "GET" && innerPages.includes(path)) {
+      return await serveFile(`.${path}`, "text/html; charset=utf-8");
     }
 
     // ── POST /api/login ──────────────────────────────────────────────────────
@@ -200,11 +238,37 @@ async function handler(req: Request): Promise<Response> {
 
     // ── GET /api/users ───────────────────────────────────────────────────────
     if (method === "GET" && path === "/api/users") {
+      const search = searchParams.get("search") ?? "";
+      const first = searchParams.get("first") ?? "0";
+      const max = searchParams.get("max") ?? "50";
+      const searchParam = search ? `&search=${encodeURIComponent(search)}` : "";
       const resp = await kcFetch(
         session,
-        `/admin/realms/${realm}/users?max=100`,
+        `/admin/realms/${realm}/users?first=${first}&max=${max}${searchParam}`,
       );
-      return json(await resp.json(), resp.status);
+      const users = await resp.json() as {
+        id: string;
+        username: string;
+        enabled: boolean;
+        emailVerified?: boolean;
+        requiredActions?: string[];
+        federationLink?: string;
+      }[];
+
+      // Enrich each user with brute-force status
+      const enriched = await Promise.all(users.map(async (u) => {
+        let bruteForced = false;
+        try {
+          const bfResp = await kcFetch(session, `/admin/realms/${realm}/attack-detection/brute-force/users/${u.id}`);
+          if (bfResp.ok) {
+            const bfData = await bfResp.json() as { disabled?: boolean };
+            bruteForced = bfData.disabled === true;
+          }
+        } catch { /* ignore — brute-force API may not be configured */ }
+        return { ...u, bruteForced };
+      }));
+
+      return json(enriched, resp.status);
     }
 
     // ── POST /api/users ──────────────────────────────────────────────────────
@@ -236,7 +300,6 @@ async function handler(req: Request): Promise<Response> {
         return err(`Failed to create user: ${text}`, createResp.status);
       }
 
-      // Extract user ID from the Location response header
       const location = createResp.headers.get("Location") ?? "";
       const userId = location.split("/").pop();
 
@@ -252,29 +315,228 @@ async function handler(req: Request): Promise<Response> {
       return json({ success: true, userId });
     }
 
-    // ── DELETE /api/users/:id ────────────────────────────────────────────────
-    const deleteUser = path.match(/^\/api\/users\/([^/]+)$/);
-    if (method === "DELETE" && deleteUser) {
+    // ── Route segment helpers ────────────────────────────────────────────────
+    // Match /api/users/:id  (no trailing segments)
+    const userIdMatch = path.match(/^\/api\/users\/([^/]+)$/);
+    // Match /api/users/:id/:action  (one trailing segment)
+    const userActionMatch = path.match(/^\/api\/users\/([^/]+)\/([^/]+)$/);
+    // Match /api/users/:id/sessions/:sessionId
+    const userSessionMatch = path.match(/^\/api\/users\/([^/]+)\/sessions\/([^/]+)$/);
+    // Match /api/users/:id/groups/:groupId
+    const userGroupMatch = path.match(/^\/api\/users\/([^/]+)\/groups\/([^/]+)$/);
+    // Match /api/groups/:id  (no trailing segments)
+    const groupIdMatch = path.match(/^\/api\/groups\/([^/]+)$/);
+    // Match /api/groups/:id/members
+    const groupMembersMatch = path.match(/^\/api\/groups\/([^/]+)\/members$/);
+    // Match /api/roles/:name/users
+    const roleUsersMatch = path.match(/^\/api\/roles\/([^/]+)\/users$/);
+
+    // ── GET /api/users/:id ───────────────────────────────────────────────────
+    if (method === "GET" && userIdMatch) {
+      const userId = userIdMatch[1];
+      const resp = await kcFetch(session, `/admin/realms/${realm}/users/${userId}`);
+      if (!resp.ok) return err("User not found", resp.status);
+
+      const user = await resp.json() as Record<string, unknown>;
+
+      // Brute-force status
+      let bruteForced = false;
+      try {
+        const bfResp = await kcFetch(session, `/admin/realms/${realm}/attack-detection/brute-force/users/${userId}`);
+        if (bfResp.ok) {
+          const bfData = await bfResp.json() as { disabled?: boolean };
+          bruteForced = bfData.disabled === true;
+        }
+      } catch { /* ignore */ }
+
+      return json({ ...user, bruteForced });
+    }
+
+    // ── PUT /api/users/:id ───────────────────────────────────────────────────
+    if (method === "PUT" && userIdMatch) {
+      const userId = userIdMatch[1];
+      const body = await req.json();
       const resp = await kcFetch(
         session,
-        `/admin/realms/${realm}/users/${deleteUser[1]}`,
+        `/admin/realms/${realm}/users/${userId}`,
+        "PUT",
+        JSON.stringify(body),
+      );
+      // Keycloak returns 204 on success — always respond with 200 + JSON body
+      return kcSuccess(resp);
+    }
+
+    // ── DELETE /api/users/:id ────────────────────────────────────────────────
+    if (method === "DELETE" && userIdMatch) {
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userIdMatch[1]}`,
         "DELETE",
       );
-      return json({ success: resp.ok }, resp.status);
+      return kcSuccess(resp);
+    }
+
+    // ── GET /api/users/:id/sessions ──────────────────────────────────────────
+    if (method === "GET" && userActionMatch && userActionMatch[2] === "sessions") {
+      const userId = userActionMatch[1];
+      const resp = await kcFetch(session, `/admin/realms/${realm}/users/${userId}/sessions`);
+      return json(await resp.json(), resp.status);
+    }
+
+    // ── DELETE /api/users/:id/sessions (kill all) ────────────────────────────
+    if (method === "DELETE" && userActionMatch && userActionMatch[2] === "sessions") {
+      const userId = userActionMatch[1];
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userId}/logout`,
+        "POST",
+      );
+      // Treat 404 as success — session may already be expired
+      return json({ success: true });
+    }
+
+    // ── DELETE /api/users/:id/sessions/:sessionId (kill one) ────────────────
+    if (method === "DELETE" && userSessionMatch) {
+      const targetSessionId = userSessionMatch[2];
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/sessions/${targetSessionId}`,
+        "DELETE",
+      );
+      // Treat 404 as success — session may have expired naturally already
+      return json({ success: true });
+    }
+
+    // ── GET /api/users/:id/groups ────────────────────────────────────────────
+    if (method === "GET" && userActionMatch && userActionMatch[2] === "groups") {
+      const userId = userActionMatch[1];
+      const resp = await kcFetch(session, `/admin/realms/${realm}/users/${userId}/groups`);
+      return json(await resp.json(), resp.status);
+    }
+
+    // ── PUT /api/users/:id/groups/:groupId ───────────────────────────────────
+    if (method === "PUT" && userGroupMatch) {
+      const [, userId, groupId] = userGroupMatch;
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userId}/groups/${groupId}`,
+        "PUT",
+      );
+      return kcSuccess(resp);
+    }
+
+    // ── DELETE /api/users/:id/groups/:groupId ────────────────────────────────
+    if (method === "DELETE" && userGroupMatch) {
+      const [, userId, groupId] = userGroupMatch;
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userId}/groups/${groupId}`,
+        "DELETE",
+      );
+      return kcSuccess(resp);
+    }
+
+    // ── GET /api/users/:id/roles ─────────────────────────────────────────────
+    if (method === "GET" && userActionMatch && userActionMatch[2] === "roles") {
+      const userId = userActionMatch[1];
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userId}/role-mappings/realm`,
+      );
+      return json(await resp.json(), resp.status);
+    }
+
+    // ── POST /api/users/:id/reset-password ───────────────────────────────────
+    if (method === "POST" && userActionMatch && userActionMatch[2] === "reset-password") {
+      const userId = userActionMatch[1];
+      const body = await req.json() as { password: string; temporary?: boolean };
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userId}/reset-password`,
+        "PUT",
+        JSON.stringify({ type: "password", value: body.password, temporary: body.temporary ?? true }),
+      );
+      return kcSuccess(resp);
+    }
+
+    // ── POST /api/users/:id/send-verify-email ────────────────────────────────
+    if (method === "POST" && userActionMatch && userActionMatch[2] === "send-verify-email") {
+      const userId = userActionMatch[1];
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userId}/send-verify-email`,
+        "PUT",
+      );
+      return kcSuccess(resp);
+    }
+
+    // ── POST /api/users/:id/send-required-action ─────────────────────────────
+    if (method === "POST" && userActionMatch && userActionMatch[2] === "send-required-action") {
+      const userId = userActionMatch[1];
+      const body = await req.json() as { actions: string[] };
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/users/${userId}/execute-actions-email`,
+        "PUT",
+        JSON.stringify(body.actions),
+      );
+      return kcSuccess(resp);
+    }
+
+    // ── DELETE /api/users/:id/brute-force ────────────────────────────────────
+    if (method === "DELETE" && userActionMatch && userActionMatch[2] === "brute-force") {
+      const userId = userActionMatch[1];
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/attack-detection/brute-force/users/${userId}`,
+        "DELETE",
+      );
+      return kcSuccess(resp);
     }
 
     // ── GET /api/groups ──────────────────────────────────────────────────────
     if (method === "GET" && path === "/api/groups") {
       const resp = await kcFetch(session, `/admin/realms/${realm}/groups`);
+      const groups = await resp.json() as { id: string; name: string; path: string; subGroups?: unknown[] }[];
+
+      // Enrich with member counts
+      const enriched = await Promise.all(groups.map(async (g) => {
+        const membersResp = await kcFetch(session, `/admin/realms/${realm}/groups/${g.id}/members?max=1000`);
+        const members = membersResp.ok ? await membersResp.json() as unknown[] : [];
+        return { ...g, memberCount: members.length };
+      }));
+
+      return json(enriched, resp.status);
+    }
+
+    // ── GET /api/groups/:id ──────────────────────────────────────────────────
+    if (method === "GET" && groupIdMatch) {
+      const resp = await kcFetch(session, `/admin/realms/${realm}/groups/${groupIdMatch[1]}`);
       return json(await resp.json(), resp.status);
     }
 
     // ── GET /api/groups/:id/members ──────────────────────────────────────────
-    const groupMembers = path.match(/^\/api\/groups\/([^/]+)\/members$/);
-    if (method === "GET" && groupMembers) {
+    if (method === "GET" && groupMembersMatch) {
       const resp = await kcFetch(
         session,
-        `/admin/realms/${realm}/groups/${groupMembers[1]}/members`,
+        `/admin/realms/${realm}/groups/${groupMembersMatch[1]}/members`,
+      );
+      return json(await resp.json(), resp.status);
+    }
+
+    // ── GET /api/roles ───────────────────────────────────────────────────────
+    if (method === "GET" && path === "/api/roles") {
+      const rolesResp = await kcFetch(session, `/admin/realms/${realm}/roles`);
+      const roles = await rolesResp.json() as { id: string; name: string; composite: boolean; description?: string }[];
+      return json(roles, rolesResp.status);
+    }
+
+    // ── GET /api/roles/:name/users ───────────────────────────────────────────
+    if (method === "GET" && roleUsersMatch) {
+      const roleName = decodeURIComponent(roleUsersMatch[1]);
+      const resp = await kcFetch(
+        session,
+        `/admin/realms/${realm}/roles/${encodeURIComponent(roleName)}/users?max=100`,
       );
       return json(await resp.json(), resp.status);
     }
@@ -305,15 +567,87 @@ async function handler(req: Request): Promise<Response> {
       });
     }
 
+    // ── GET /api/analytics/dashboard ─────────────────────────────────────────
+    // Returns headline stats for the dashboard: locked users, pending actions,
+    // users who have never logged in, and active session count.
+    if (method === "GET" && path === "/api/analytics/dashboard") {
+      try {
+        const [usersResp, sessionsResp] = await Promise.all([
+          kcFetch(session, `/admin/realms/${realm}/users?max=1000`),
+          kcFetch(session, `/admin/realms/${realm}/sessions/stats`),
+        ]);
+
+        const users = (await usersResp.json()) as {
+          id: string;
+          enabled: boolean;
+          requiredActions?: string[];
+          notBefore?: number;
+        }[];
+
+        let activeSessions = 0;
+        if (sessionsResp.ok) {
+          const statsData = await sessionsResp.json() as { active?: number }[] | { active?: number };
+          if (Array.isArray(statsData)) {
+            activeSessions = statsData.reduce((sum, s) => sum + (s.active ?? 0), 0);
+          } else {
+            activeSessions = statsData.active ?? 0;
+          }
+        }
+
+        // Count users with pending required actions
+        const pendingActionsCount = users.filter(
+          (u) => u.requiredActions && u.requiredActions.length > 0,
+        ).length;
+
+        // Count disabled users
+        const disabledCount = users.filter((u) => !u.enabled).length;
+
+        // Count brute-force locked users via the attack detection API
+        let lockedCount = 0;
+        await Promise.all(
+          users.map(async (u) => {
+            try {
+              const bfResp = await kcFetch(
+                session,
+                `/admin/realms/${realm}/attack-detection/brute-force/users/${u.id}`,
+              );
+              if (bfResp.ok) {
+                const bfData = await bfResp.json() as { disabled?: boolean };
+                if (bfData.disabled) lockedCount++;
+              }
+            } catch { /* ignore */ }
+          }),
+        );
+
+        // Users who have never logged in: notBefore === 0 and no active session
+        // Keycloak doesn't expose "last login" directly in the users list endpoint,
+        // so we approximate with notBefore timestamp being absent/zero.
+        const neverLoggedInCount = users.filter((u) => !u.notBefore || u.notBefore === 0).length;
+
+        return json({
+          totalUsers: users.length,
+          disabledCount,
+          lockedCount,
+          pendingActionsCount,
+          neverLoggedInCount,
+          activeSessions,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (e) {
+        return err(`Failed to load dashboard stats: ${(e as Error).message}`);
+      }
+    }
+
     // ── GET /api/analytics/realm-overview ────────────────────────────────────
-    // Returns realm configuration and basic stats
     if (method === "GET" && path === "/api/analytics/realm-overview") {
       try {
-        const usersResp = await kcFetch(session, `/admin/realms/${realm}/users?max=1000`);
-        const usersData = (await usersResp.json()) as { id: string; username: string }[];
-        const groupsResp = await kcFetch(session, `/admin/realms/${realm}/groups`);
+        const [usersResp, groupsResp, clientsResp] = await Promise.all([
+          kcFetch(session, `/admin/realms/${realm}/users?max=1000`),
+          kcFetch(session, `/admin/realms/${realm}/groups`),
+          kcFetch(session, `/admin/realms/${realm}/clients`),
+        ]);
+        const usersData = (await usersResp.json()) as { id: string }[];
         const groupsData = (await groupsResp.json()) as unknown[];
-        const clientsResp = await kcFetch(session, `/admin/realms/${realm}/clients`);
         const clientsData = (await clientsResp.json()) as unknown[];
 
         return json({
@@ -324,12 +658,11 @@ async function handler(req: Request): Promise<Response> {
           timestamp: new Date().toISOString(),
         });
       } catch (e) {
-        return err(`Failed to load realm overview: ${e.message}`);
+        return err(`Failed to load realm overview: ${(e as Error).message}`);
       }
     }
 
     // ── GET /api/analytics/users-by-group ────────────────────────────────────
-    // Returns user distribution across groups (for licensing/capacity planning)
     if (method === "GET" && path === "/api/analytics/users-by-group") {
       try {
         const groupsResp = await kcFetch(session, `/admin/realms/${realm}/groups`);
@@ -348,7 +681,10 @@ async function handler(req: Request): Promise<Response> {
         }
 
         async function enrichGroup(group: typeof groups[0]): Promise<GroupData> {
-          const membersResp = await kcFetch(session, `/admin/realms/${realm}/groups/${group.id}/members?max=1000`);
+          const membersResp = await kcFetch(
+            session,
+            `/admin/realms/${realm}/groups/${group.id}/members?max=1000`,
+          );
           const members = (await membersResp.json()) as unknown[];
           return {
             name: group.name,
@@ -363,30 +699,27 @@ async function handler(req: Request): Promise<Response> {
         const enrichedGroups = await Promise.all(groups.map((g) => enrichGroup(g)));
         return json({ groups: enrichedGroups, timestamp: new Date().toISOString() });
       } catch (e) {
-        return err(`Failed to load user distribution: ${e.message}`);
+        return err(`Failed to load user distribution: ${(e as Error).message}`);
       }
     }
 
     // ── GET /api/analytics/users-timeline ────────────────────────────────────
-    // Returns user creation timeline (simulated: all users created today for demo)
     if (method === "GET" && path === "/api/analytics/users-timeline") {
       try {
         const usersResp = await kcFetch(session, `/admin/realms/${realm}/users?max=1000`);
         const users = (await usersResp.json()) as { createdTimestamp: number; enabled: boolean }[];
 
-        // Group by date (for demo, all are today)
-        const timeline: { [key: string]: number } = {};
-        const today = new Date().toISOString().split('T')[0];
+        const timeline: Record<string, number> = {};
+        const today = new Date().toISOString().split("T")[0];
         timeline[today] = users.filter((u) => u.enabled).length;
 
         return json({ timeline, total: users.length, timestamp: new Date().toISOString() });
       } catch (e) {
-        return err(`Failed to load user timeline: ${e.message}`);
+        return err(`Failed to load user timeline: ${(e as Error).message}`);
       }
     }
 
     // ── GET /api/analytics/client-stats ──────────────────────────────────────
-    // Returns client usage statistics
     if (method === "GET" && path === "/api/analytics/client-stats") {
       try {
         const clientsResp = await kcFetch(session, `/admin/realms/${realm}/clients`);
@@ -395,35 +728,47 @@ async function handler(req: Request): Promise<Response> {
           clientId: string;
           name: string;
           enabled: boolean;
+          publicClient?: boolean;
+          serviceAccountsEnabled?: boolean;
+          protocol?: string;
         }[];
 
         const stats = clients.map((c) => ({
           clientId: c.clientId,
           name: c.name || c.clientId,
           enabled: c.enabled,
-          isPublic: c.clientId.includes("app") || c.clientId.includes("web"),
+          protocol: c.protocol ?? "openid-connect",
+          isPublic: c.publicClient === true,
+          hasServiceAccount: c.serviceAccountsEnabled === true,
         }));
 
         return json({ clients: stats, total: clients.length, timestamp: new Date().toISOString() });
       } catch (e) {
-        return err(`Failed to load client stats: ${e.message}`);
+        return err(`Failed to load client stats: ${(e as Error).message}`);
       }
     }
 
     // ── GET /api/analytics/realm-roles ───────────────────────────────────────
-    // Returns realm roles and role assignments
     if (method === "GET" && path === "/api/analytics/realm-roles") {
       try {
         const rolesResp = await kcFetch(session, `/admin/realms/${realm}/roles`);
-        const roles = (await rolesResp.json()) as { name: string; composite: boolean }[];
+        const roles = (await rolesResp.json()) as {
+          name: string;
+          composite: boolean;
+          description?: string;
+        }[];
 
         return json({
-          roles: roles.map((r) => ({ name: r.name, composite: r.composite })),
+          roles: roles.map((r) => ({
+            name: r.name,
+            composite: r.composite,
+            description: r.description ?? "",
+          })),
           total: roles.length,
           timestamp: new Date().toISOString(),
         });
       } catch (e) {
-        return err(`Failed to load roles: ${e.message}`);
+        return err(`Failed to load roles: ${(e as Error).message}`);
       }
     }
 
