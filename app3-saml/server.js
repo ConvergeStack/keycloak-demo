@@ -101,6 +101,14 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+app.get('/profile', (req, res) => {
+  res.sendFile(path.join(__dirname, 'profile.html'));
+});
+
+app.get('/setup', (req, res) => {
+  res.sendFile(path.join(__dirname, 'setup.html'));
+});
+
 app.get('/saml/login', (req, res, next) => {
   if (!sp || !idp) {
     return res.status(503).json({ error: 'SAML not initialized yet. Please wait and retry.' });

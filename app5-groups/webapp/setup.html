@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keycloak POC — App 5: Setup Guide</title>
+  <style>
+    /* ── Design tokens ─────────────────────────────────────────────────── */
+    :root {
+      --bg:           #f1f5f9;
+      --surface:      #ffffff;
+      --surface-2:    #f8fafc;
+      --border:       #e2e8f0;
+      --border-strong:#cbd5e1;
+      --text:         #0f172a;
+      --text-2:       #334155;
+      --text-muted:   #64748b;
+      --text-faint:   #94a3b8;
+      --primary:      #3b82f6;
+      --primary-dark: #2563eb;
+      --primary-light:#dbeafe;
+      --success:      #10b981;
+      --warning:      #f59e0b;
+      --danger:       #ef4444;
+      --nav-bg:       #0f172a;
+      --code-bg:      #1e293b;
+      --code-text:    #e2e8f0;
+      --radius:       8px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [x-cloak] { display: none !important; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9375rem;
+      line-height: 1.6;
+    }
+
+    /* ── Navigation ────────────────────────────────────────────────────── */
+    nav {
+      background: var(--nav-bg);
+      height: 54px;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: 0 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: 0 1px 0 rgba(255,255,255,.05);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      color: #fff;
+      font-weight: 700;
+      font-size: .875rem;
+      letter-spacing: .2px;
+      white-space: nowrap;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep {
+      width: 1px;
+      height: 22px;
+      background: rgba(255,255,255,.1);
+      flex-shrink: 0;
+    }
+    .nav-links {
+      display: flex;
+      gap: .2rem;
+      flex: 1;
+      overflow-x: auto;
+    }
+    .nav-links a {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: .775rem;
+      font-weight: 500;
+      padding: .3rem .65rem;
+      border-radius: 5px;
+      transition: color .15s, background .15s;
+      white-space: nowrap;
+    }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      font-size: .75rem;
+      padding: .2rem .65rem;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset {
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+      background: rgba(245,158,11,.14);
+      color: #fbbf24;
+      border: 1px solid rgba(245,158,11,.28);
+      padding: .2rem .6rem;
+      border-radius: 5px;
+      font-size: .75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    /* ── Inner navigation ──────────────────────────────────────────────── */
+    .inner-nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 1.5rem; position: sticky; top: 54px; z-index: 150; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .inner-nav-links { display: flex; gap: .2rem; overflow-x: auto; max-width: 1080px; margin: 0 auto; }
+    .inner-nav-links a { display: flex; align-items: center; gap: .35rem; padding: .55rem .875rem; color: var(--text-muted); text-decoration: none; font-size: .825rem; font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 24px 60px;
+    }
+
+    /* ── Cards ─────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    /* ── Setup guide ───────────────────────────────────────────────────── */
+    .setup-warn {
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      border-left: 4px solid var(--warning);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #92400e;
+      margin-bottom: 14px;
+    }
+    .setup-warn a { color: #78350f; font-weight: 600; }
+    .setup-step {
+      background: var(--surface-2);
+      border-left: 3px solid var(--primary);
+      border-radius: 0 6px 6px 0;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      line-height: 1.7;
+    }
+    .setup-step h4 { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .setup-step ul { margin-left: 20px; color: var(--text-2); }
+    .setup-step li { margin-bottom: 6px; }
+
+    code {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12.5px;
+      color: #be185d;
+    }
+
+    .accounts-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+    .accounts-table th {
+      background: var(--surface-2);
+      padding: 9px 12px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      border-bottom: 2px solid var(--border);
+    }
+    .accounts-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); }
+    .accounts-table tr:last-child td { border-bottom: none; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; }
+  </style>
+</head>
+<body>
+<div>
+
+  <!-- ── Navigation ───────────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+      <a href="http://localhost:3006">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        App6 Mobile
+      </a>
+      <a href="http://localhost:3007">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App7 Azure AD
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip off">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+        </svg>
+        <span>Not signed in</span>
+      </div>
+      <button class="btn-reset" onclick="sessionStorage.clear(); window.location.href='/';">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Inner Navigation ─────────────────────────────────────────────── -->
+  <div class="inner-nav">
+    <div class="inner-nav-links">
+      <a href="index.html">Overview</a>
+      <a href="permissions.html">Permissions</a>
+      <a href="groups.html">Groups & Token</a>
+      <a href="setup.html" class="active">Setup Guide</a>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- ════════════════════ SETUP GUIDE ════════════════════════ -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+        Keycloak Setup Guide — App 5 (Group-Based RBAC)
+      </div>
+
+      <div style="margin-top:16px;">
+        <div class="setup-warn">
+          ⚠️ All steps below are in the <strong>enterprise-demo</strong> realm. Log into Keycloak at
+          <a href="http://localhost:8080">http://localhost:8080</a> (admin / admin) and switch realms using the top-left dropdown.
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 1 — Create Realm Roles</h4>
+          Realm roles → Create role. Create three roles:
+          <ul>
+            <li><code>admin</code></li>
+            <li><code>manager</code></li>
+            <li><code>viewer</code></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 2 — Create Group Hierarchy</h4>
+          Groups → Create group. Create top-level groups: <code>admins</code>, <code>engineering</code>, <code>sales</code>, <code>operations</code>.<br>
+          Click <code>engineering</code> → Sub groups tab → Create sub group: <code>backend</code>, then <code>frontend</code>.
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 3 — Assign Roles to Groups (Role Mapping tab)</h4>
+          For each group, click it → Role mapping tab → Assign role:
+          <ul>
+            <li><code>admins</code> → <strong>admin</strong> + <strong>viewer</strong></li>
+            <li><code>engineering</code> → <strong>viewer</strong></li>
+            <li><code>engineering/backend</code> → <strong>manager</strong> (inherits viewer from parent)</li>
+            <li><code>engineering/frontend</code> → <em>(no additional roles — inherits viewer from /engineering)</em></li>
+            <li><code>sales</code> → <strong>viewer</strong></li>
+            <li><code>operations</code> → <strong>viewer</strong></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 4 — Create Test Users (password <code>Demo1234!</code> for all)</h4>
+          For each user: Users → Create user → set username + email → Save → Credentials tab → set password (Temporary: OFF) → Groups tab → Join group.
+          <table class="accounts-table">
+            <thead>
+              <tr><th>Username</th><th>Email</th><th>Group to Join</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">alice</td><td>alice@demo.local</td><td class="mono">/admins</td></tr>
+              <tr><td class="mono">bob</td><td>bob@demo.local</td><td class="mono">/engineering/backend</td></tr>
+              <tr><td class="mono">carol</td><td>carol@demo.local</td><td class="mono">/engineering/frontend</td></tr>
+              <tr><td class="mono">dave</td><td>dave@demo.local</td><td class="mono">/sales</td></tr>
+              <tr><td class="mono">eve</td><td>eve@demo.local</td><td class="mono">/operations</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 5 — Create client <code>app5-groups</code></h4>
+          Clients → Create client:
+          <ul>
+            <li>Client ID: <code>app5-groups</code> | Protocol: OpenID Connect</li>
+            <li>Client authentication: <strong>OFF</strong> | Standard flow: <strong>ON</strong> | Direct access grants: <strong>ON</strong></li>
+            <li>Valid redirect URIs: <code>http://localhost:3005/*</code></li>
+            <li>Post-logout redirect URIs: <code>http://localhost:3005/*</code></li>
+            <li>Web Origins: <code>*</code></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 6 — Add Group Membership token mapper</h4>
+          Without this mapper, the <code>groups</code> claim will not appear in the token and the group hierarchy indicators won't work.<br><br>
+          Clients → <code>app5-groups</code> → Client scopes tab → click <code>app5-groups-dedicated</code> → Add mapper → By configuration → <strong>Group Membership</strong>:
+          <ul>
+            <li>Name: <code>groups</code></li>
+            <li>Token Claim Name: <code>groups</code></li>
+            <li>Full group path: <strong>ON</strong> (so paths like <code>/engineering/backend</code> are emitted)</li>
+            <li>Add to ID token: <strong>ON</strong> | Add to access token: <strong>ON</strong> | Add to userinfo: <strong>ON</strong></li>
+          </ul>
+        </div>
+
+        <div class="setup-step">
+          <h4>Step 7 — Verify</h4>
+          Open <a href="http://localhost:3005">http://localhost:3005</a>, log in as <code>alice</code> (admin) and confirm all 4 resource panels show <strong>ALLOWED</strong>. Then log out and re-login as <code>carol</code> (viewer) — only Analytics Dashboard should be accessible.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /container -->
+</div>
+
+</body>
+</html>

@@ -122,6 +122,13 @@
     }
     .btn-reset:hover { background: rgba(245,158,11,.25); }
 
+    /* ── Inner navigation ──────────────────────────────────────────────── */
+    .inner-nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 1.5rem; position: sticky; top: 54px; z-index: 150; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .inner-nav-links { display: flex; gap: .2rem; overflow-x: auto; max-width: 1080px; margin: 0 auto; }
+    .inner-nav-links a { display: flex; align-items: center; gap: .35rem; padding: .55rem .875rem; color: var(--text-muted); text-decoration: none; font-size: .825rem; font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
     /* ── Layout ────────────────────────────────────────────────────────── */
     .container {
       max-width: 1280px;
@@ -245,10 +252,6 @@
       overflow-x: auto;
       margin: 12px 0;
     }
-    pre.code-block .cm { color: #64748b; }
-    pre.code-block .kw { color: #7dd3fc; }
-    pre.code-block .st { color: #86efac; }
-    pre.code-block .nu { color: #fca5a5; }
 
     /* ── Badges ────────────────────────────────────────────────────────── */
     .badge {
@@ -405,164 +408,6 @@
     .identity-card .badge-group   { background: rgba(237,233,254,.2);  color: #ddd6fe; border: 1px solid rgba(221,214,254,.3); }
     .identity-card .badge-default { background: rgba(255,255,255,.15); color: #f1f5f9; border: 1px solid rgba(255,255,255,.2); }
 
-    /* ── Permission matrix table ───────────────────────────────────────── */
-    .perm-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    .perm-table th {
-      background: var(--surface-2);
-      padding: 10px 14px;
-      text-align: left;
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-      color: var(--text-muted);
-      border-bottom: 2px solid var(--border);
-    }
-    .perm-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: middle; }
-    .perm-table tr:last-child td { border-bottom: none; }
-    .perm-table tr.row-allowed { background: #f0fdf4; }
-    .perm-table tr.row-allowed td:first-child { font-weight: 600; color: var(--text); }
-    .perm-cell { text-align: center; }
-    .perm-yes { color: #16a34a; font-size: 16px; font-weight: 700; }
-    .perm-no  { color: var(--text-faint); font-size: 14px; }
-    .perm-you { background: #dcfce7; }
-    .perm-na  { background: var(--surface-2); }
-    .feature-col { min-width: 200px; }
-    .req-roles { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-weight: 400; }
-
-    /* ── Protected resource panels ─────────────────────────────────────── */
-    .panels-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-top: 6px;
-    }
-    @media (max-width: 900px) { .panels-grid { grid-template-columns: 1fr; } }
-    .res-panel {
-      border-radius: var(--radius);
-      padding: 20px;
-      border: 2px solid;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      min-height: 130px;
-      justify-content: center;
-    }
-    .res-panel.allowed {
-      border-color: var(--success);
-      background: #f0fdf4;
-    }
-    .res-panel.denied {
-      border-color: #fca5a5;
-      background: #fef2f2;
-    }
-    .res-panel-icon { font-size: 22px; }
-    .res-panel-title {
-      font-size: 14.5px;
-      font-weight: 700;
-    }
-    .res-panel.allowed .res-panel-title { color: #166534; }
-    .res-panel.denied  .res-panel-title { color: #991b1b; }
-    .res-panel-desc {
-      font-size: 13px;
-      line-height: 1.5;
-    }
-    .res-panel.allowed .res-panel-desc { color: #15803d; }
-    .res-panel.denied  .res-panel-desc { color: #dc2626; }
-    .res-status-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-    }
-    .res-panel.allowed .res-status-chip { color: #16a34a; }
-    .res-panel.denied  .res-status-chip { color: #ef4444; }
-
-    /* ── Group hierarchy tree ──────────────────────────────────────────── */
-    .group-tree {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--primary);
-      border-radius: var(--radius);
-      padding: 16px 20px;
-      font-family: "SFMono-Regular", Consolas, monospace;
-      font-size: 13px;
-      line-height: 2;
-      color: var(--text-2);
-    }
-    .tree-root { font-weight: 600; color: var(--text); }
-    .tree-child { margin-left: 24px; }
-    .tree-grandchild { margin-left: 48px; }
-    .you-badge {
-      display: inline-block;
-      background: var(--primary);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 7px;
-      border-radius: 10px;
-      margin-left: 8px;
-      vertical-align: middle;
-    }
-    .tree-roles {
-      display: inline-block;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 11.5px;
-      color: var(--text-muted);
-      margin-left: 8px;
-      vertical-align: middle;
-    }
-
-    /* ── Token panel ───────────────────────────────────────────────────── */
-    .token-block {
-      background: var(--code-bg);
-      border-radius: 6px;
-      padding: 16px 18px;
-      font-family: "SFMono-Regular", Consolas, monospace;
-      font-size: 12px;
-      color: var(--code-text);
-      overflow-x: auto;
-      line-height: 1.7;
-      max-height: 340px;
-      overflow-y: auto;
-    }
-
-    /* ── Setup guide ───────────────────────────────────────────────────── */
-    .setup-toggle {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      cursor: pointer;
-      user-select: none;
-    }
-    .setup-toggle:hover .card-title { color: var(--primary); }
-    .setup-chevron { color: var(--text-muted); transition: transform .2s; }
-    .setup-chevron.open { transform: rotate(90deg); }
-    .setup-warn {
-      background: #fef3c7;
-      border: 1px solid #fde68a;
-      border-left: 4px solid var(--warning);
-      border-radius: var(--radius);
-      padding: 10px 14px;
-      font-size: 13px;
-      color: #92400e;
-      margin-bottom: 14px;
-    }
-    .setup-step {
-      background: var(--surface-2);
-      border-left: 3px solid var(--primary);
-      border-radius: 0 6px 6px 0;
-      padding: 12px 16px;
-      margin-bottom: 10px;
-      font-size: 13.5px;
-      line-height: 1.7;
-    }
-    .setup-step h4 { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
-    .setup-step ul { margin-left: 20px; color: var(--text-2); }
-
     /* ── Misc ──────────────────────────────────────────────────────────── */
     .two-col {
       display: grid;
@@ -663,6 +508,16 @@
       </button>
     </div>
   </nav>
+
+  <!-- ── Inner Navigation ─────────────────────────────────────────────── -->
+  <div class="inner-nav">
+    <div class="inner-nav-links">
+      <a href="index.html" class="active">Overview</a>
+      <a href="permissions.html">Permissions</a>
+      <a href="groups.html">Groups & Token</a>
+      <a href="setup.html">Setup Guide</a>
+    </div>
+  </div>
 
   <div class="container">
 
@@ -839,310 +694,11 @@
           </div>
         </div>
 
-        <!-- Permission matrix -->
-        <div class="card">
-          <div class="card-title">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
-            Permission Matrix
-            <span class="tip">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <span class="tip-box">This matrix is evaluated entirely client-side using the roles extracted from your JWT Access Token. Rows highlighted in green indicate features you can access. In production, you'd also enforce these checks server-side — never trust client-side-only authorization for sensitive operations.</span>
-            </span>
-          </div>
-          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Green rows = accessible with your current roles. Your column is highlighted.</p>
-          <table class="perm-table">
-            <thead>
-              <tr>
-                <th class="feature-col">Feature / Action</th>
-                <th :class="['perm-cell', hasRole('admin')   ? 'perm-you' : '']">admin</th>
-                <th :class="['perm-cell', hasRole('manager') ? 'perm-you' : '']">manager</th>
-                <th :class="['perm-cell', hasRole('viewer')  ? 'perm-you' : '']">viewer</th>
-              </tr>
-            </thead>
-            <tbody>
-              <template x-for="feat in permissions" :key="feat.name">
-                <tr :class="canAccess(feat) ? 'row-allowed' : ''">
-                  <td class="feature-col">
-                    <div x-text="feat.name"></div>
-                    <div class="req-roles">requires: <span x-text="feat.roles.join(', ')"></span></div>
-                  </td>
-                  <td :class="['perm-cell', hasRole('admin')   ? 'perm-you' : 'perm-na']">
-                    <span :class="feat.roles.includes('admin')   ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('admin')   ? '✓' : '—'"></span>
-                  </td>
-                  <td :class="['perm-cell', hasRole('manager') ? 'perm-you' : 'perm-na']">
-                    <span :class="feat.roles.includes('manager') ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('manager') ? '✓' : '—'"></span>
-                  </td>
-                  <td :class="['perm-cell', hasRole('viewer')  ? 'perm-you' : 'perm-na']">
-                    <span :class="feat.roles.includes('viewer')  ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('viewer')  ? '✓' : '—'"></span>
-                  </td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Protected resource panels -->
-        <div class="card">
-          <div class="card-title">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            Protected Resources
-            <span class="tip">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <span class="tip-box">Each panel simulates a gated application section. In a real app, the backend API would also validate the Bearer token on every request and enforce the same role checks — client-side checks alone are not sufficient for security.</span>
-            </span>
-          </div>
-          <div class="panels-grid">
-            <!-- Admin: User Management -->
-            <div :class="['res-panel', hasRole('admin') ? 'allowed' : 'denied']">
-              <div class="res-panel-icon">👤</div>
-              <div class="res-panel-title">User Management Console</div>
-              <div class="res-panel-desc" x-show="hasRole('admin')">Access granted — view accounts, manage roles, configure password policies.</div>
-              <div class="res-panel-desc" x-show="!hasRole('admin')">Access denied — requires the <strong>admin</strong> role. Log in as <code>alice</code> to unlock.</div>
-              <div class="res-status-chip">
-                <template x-if="hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </template>
-                <template x-if="!hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </template>
-                <span x-text="hasRole('admin') ? 'ALLOWED' : 'DENIED'"></span>
-                <span style="font-weight:400; opacity:.7;">· admin</span>
-              </div>
-            </div>
-
-            <!-- Manager+Admin: Records Editor -->
-            <div :class="['res-panel', (hasRole('manager') || hasRole('admin')) ? 'allowed' : 'denied']">
-              <div class="res-panel-icon">📝</div>
-              <div class="res-panel-title">Records Editor</div>
-              <div class="res-panel-desc" x-show="hasRole('manager') || hasRole('admin')">Access granted — create, edit, and archive business records.</div>
-              <div class="res-panel-desc" x-show="!hasRole('manager') && !hasRole('admin')">Access denied — requires <strong>manager</strong> or <strong>admin</strong>. Log in as <code>alice</code> or <code>bob</code>.</div>
-              <div class="res-status-chip">
-                <template x-if="hasRole('manager') || hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </template>
-                <template x-if="!hasRole('manager') && !hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </template>
-                <span x-text="(hasRole('manager') || hasRole('admin')) ? 'ALLOWED' : 'DENIED'"></span>
-                <span style="font-weight:400; opacity:.7;">· manager | admin</span>
-              </div>
-            </div>
-
-            <!-- Viewer+: Analytics Dashboard -->
-            <div :class="['res-panel', (hasRole('viewer') || hasRole('manager') || hasRole('admin')) ? 'allowed' : 'denied']">
-              <div class="res-panel-icon">📊</div>
-              <div class="res-panel-title">Analytics Dashboard</div>
-              <div class="res-panel-desc" x-show="hasRole('viewer') || hasRole('manager') || hasRole('admin')">Access granted — view usage metrics, trend reports, and dashboards.</div>
-              <div class="res-panel-desc" x-show="!hasRole('viewer') && !hasRole('manager') && !hasRole('admin')">Access denied — requires at least the <strong>viewer</strong> role.</div>
-              <div class="res-status-chip">
-                <template x-if="hasRole('viewer') || hasRole('manager') || hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </template>
-                <template x-if="!hasRole('viewer') && !hasRole('manager') && !hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </template>
-                <span x-text="(hasRole('viewer') || hasRole('manager') || hasRole('admin')) ? 'ALLOWED' : 'DENIED'"></span>
-                <span style="font-weight:400; opacity:.7;">· viewer | manager | admin</span>
-              </div>
-            </div>
-
-            <!-- Admin: System Config -->
-            <div :class="['res-panel', hasRole('admin') ? 'allowed' : 'denied']">
-              <div class="res-panel-icon">⚙️</div>
-              <div class="res-panel-title">System Configuration</div>
-              <div class="res-panel-desc" x-show="hasRole('admin')">Access granted — manage infrastructure settings, integrations, and system-wide configuration.</div>
-              <div class="res-panel-desc" x-show="!hasRole('admin')">Access denied — requires the <strong>admin</strong> role. Log in as <code>alice</code> to unlock.</div>
-              <div class="res-status-chip">
-                <template x-if="hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </template>
-                <template x-if="!hasRole('admin')">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </template>
-                <span x-text="hasRole('admin') ? 'ALLOWED' : 'DENIED'"></span>
-                <span style="font-weight:400; opacity:.7;">· admin</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Group hierarchy + token side by side -->
-        <div class="two-col">
-          <!-- Group hierarchy -->
-          <div class="card">
-            <div class="card-title">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-              Org Group Hierarchy
-              <span class="tip">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                <span class="tip-box">Keycloak groups form a tree. Realm roles assigned to a parent group are inherited by all child groups. The "← you" marker shows which group(s) your user belongs to based on the groups claim in your token.</span>
-              </span>
-            </div>
-            <div class="group-tree">
-              <div class="tree-root">
-                /admins
-                <template x-if="user?.groups?.includes('/admins')">
-                  <span class="you-badge">← you</span>
-                </template>
-                <span class="tree-roles">roles: admin, viewer</span>
-              </div>
-              <div class="tree-root" style="margin-top:8px;">
-                /engineering
-                <template x-if="user?.groups?.includes('/engineering')">
-                  <span class="you-badge">← you</span>
-                </template>
-                <span class="tree-roles">roles: viewer</span>
-              </div>
-              <div class="tree-child">
-                /backend
-                <template x-if="user?.groups?.includes('/engineering/backend')">
-                  <span class="you-badge">← you</span>
-                </template>
-                <span class="tree-roles">+manager (inherits viewer)</span>
-              </div>
-              <div class="tree-child">
-                /frontend
-                <template x-if="user?.groups?.includes('/engineering/frontend')">
-                  <span class="you-badge">← you</span>
-                </template>
-                <span class="tree-roles">inherits viewer from /engineering</span>
-              </div>
-              <div class="tree-root" style="margin-top:8px;">
-                /sales
-                <template x-if="user?.groups?.includes('/sales')">
-                  <span class="you-badge">← you</span>
-                </template>
-                <span class="tree-roles">roles: viewer</span>
-              </div>
-              <div class="tree-root">
-                /operations
-                <template x-if="user?.groups?.includes('/operations')">
-                  <span class="you-badge">← you</span>
-                </template>
-                <span class="tree-roles">roles: viewer</span>
-              </div>
-            </div>
-
-            <div style="margin-top:16px;">
-              <div class="callout-box purple">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#a855f7; margin-top:1px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                <div>
-                  <strong>Why groups, not direct role assignment?</strong>
-                  Groups let you define an org structure once and manage permissions by team membership. Onboard a new engineer → add to <code>/engineering/backend</code> → they automatically get the right roles. No per-user role configuration needed.
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Decoded token -->
-          <div class="card">
-            <div class="card-title">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-              Decoded Access Token
-              <span class="tip">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                <span class="tip-box">The Access Token is a signed JWT (JSON Web Token) with three Base64url-encoded parts: header.payload.signature. The payload contains claims — standardized fields like "sub" (subject/user ID), "exp" (expiry), and custom ones like "groups" and "realm_access.roles" added by Keycloak mappers.</span>
-              </span>
-            </div>
-            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">Key claims driving access control decisions. This token is issued by Keycloak and decoded client-side from <code>localStorage</code>.</p>
-            <div class="token-block" x-text="decodedTokenJson()"></div>
-          </div>
+        <div class="info-box" style="margin-top:20px;">
+          <p>Logged in successfully! Head to the <strong>Permissions</strong> tab to see your access control matrix, or the <strong>Groups & Token</strong> tab to view your group hierarchy and decoded token.</p>
         </div>
       </div>
     </template>
-
-    <!-- ════════════════════ SETUP GUIDE ════════════════════════ -->
-    <div class="card">
-      <div class="setup-toggle" @click="showSetup = !showSetup">
-        <div class="card-title" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
-          Keycloak Setup Guide — App 5 (Group-Based RBAC)
-        </div>
-        <svg class="setup-chevron" :class="showSetup ? 'open' : ''" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-      </div>
-
-      <div x-show="showSetup" style="margin-top:16px;">
-        <div class="setup-warn">
-          ⚠️ All steps below are in the <strong>enterprise-demo</strong> realm. Log into Keycloak at
-          <a href="http://localhost:8080">http://localhost:8080</a> (admin / admin) and switch realms using the top-left dropdown.
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 1 — Create Realm Roles</h4>
-          Realm roles → Create role. Create three roles:
-          <ul>
-            <li><code>admin</code></li>
-            <li><code>manager</code></li>
-            <li><code>viewer</code></li>
-          </ul>
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 2 — Create Group Hierarchy</h4>
-          Groups → Create group. Create top-level groups: <code>admins</code>, <code>engineering</code>, <code>sales</code>, <code>operations</code>.<br>
-          Click <code>engineering</code> → Sub groups tab → Create sub group: <code>backend</code>, then <code>frontend</code>.
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 3 — Assign Roles to Groups (Role Mapping tab)</h4>
-          For each group, click it → Role mapping tab → Assign role:
-          <ul>
-            <li><code>admins</code> → <strong>admin</strong> + <strong>viewer</strong></li>
-            <li><code>engineering</code> → <strong>viewer</strong></li>
-            <li><code>engineering/backend</code> → <strong>manager</strong> (inherits viewer from parent)</li>
-            <li><code>engineering/frontend</code> → <em>(no additional roles — inherits viewer from /engineering)</em></li>
-            <li><code>sales</code> → <strong>viewer</strong></li>
-            <li><code>operations</code> → <strong>viewer</strong></li>
-          </ul>
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 4 — Create Test Users (password <code>Demo1234!</code> for all)</h4>
-          For each user: Users → Create user → set username + email → Save → Credentials tab → set password (Temporary: OFF) → Groups tab → Join group.
-          <table class="accounts-table" style="margin-top:10px;">
-            <thead>
-              <tr><th>Username</th><th>Email</th><th>Group to Join</th></tr>
-            </thead>
-            <tbody>
-              <tr><td class="mono">alice</td><td>alice@demo.local</td><td class="mono">/admins</td></tr>
-              <tr><td class="mono">bob</td><td>bob@demo.local</td><td class="mono">/engineering/backend</td></tr>
-              <tr><td class="mono">carol</td><td>carol@demo.local</td><td class="mono">/engineering/frontend</td></tr>
-              <tr><td class="mono">dave</td><td>dave@demo.local</td><td class="mono">/sales</td></tr>
-              <tr><td class="mono">eve</td><td>eve@demo.local</td><td class="mono">/operations</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 5 — Create client <code>app5-groups</code></h4>
-          Clients → Create client:
-          <ul>
-            <li>Client ID: <code>app5-groups</code> | Protocol: OpenID Connect</li>
-            <li>Client authentication: <strong>OFF</strong> | Standard flow: <strong>ON</strong> | Direct access grants: <strong>ON</strong></li>
-            <li>Valid redirect URIs: <code>http://localhost:3005/*</code></li>
-            <li>Post-logout redirect URIs: <code>http://localhost:3005/*</code></li>
-            <li>Web Origins: <code>*</code></li>
-          </ul>
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 6 — Add Group Membership token mapper</h4>
-          Without this mapper, the <code>groups</code> claim will not appear in the token and the group hierarchy indicators won't work.<br><br>
-          Clients → <code>app5-groups</code> → Client scopes tab → click <code>app5-groups-dedicated</code> → Add mapper → By configuration → <strong>Group Membership</strong>:
-          <ul>
-            <li>Name: <code>groups</code></li>
-            <li>Token Claim Name: <code>groups</code></li>
-            <li>Full group path: <strong>ON</strong> (so paths like <code>/engineering/backend</code> are emitted)</li>
-            <li>Add to ID token: <strong>ON</strong> | Add to access token: <strong>ON</strong> | Add to userinfo: <strong>ON</strong></li>
-          </ul>
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 7 — Verify</h4>
-          Open <a href="http://localhost:3005">http://localhost:3005</a>, log in as <code>alice</code> (admin) and confirm all 4 resource panels show <strong>ALLOWED</strong>. Then log out and re-login as <code>carol</code> (viewer) — only Analytics Dashboard should be accessible.
-        </div>
-      </div>
-    </div>
 
   </div><!-- /container -->
 </div><!-- /x-data -->
@@ -1164,17 +720,6 @@
       accessToken: null,
       idToken:     null,
       clientId:    'app5-groups',
-      showSetup:   true,
-
-      permissions: [
-        { name: 'View Dashboard',     roles: ['admin', 'manager', 'viewer'] },
-        { name: 'View Reports',       roles: ['admin', 'manager', 'viewer'] },
-        { name: 'Export Data',        roles: ['admin', 'manager'] },
-        { name: 'Edit Records',       roles: ['admin', 'manager'] },
-        { name: 'Delete Records',     roles: ['admin'] },
-        { name: 'Manage Users',       roles: ['admin'] },
-        { name: 'System Configuration', roles: ['admin'] },
-      ],
 
       init() {
         const params        = new URLSearchParams(window.location.search);
@@ -1295,15 +840,6 @@
         window.location.href = '/';
       },
 
-      hasRole(role) {
-        return this.user?.roles?.includes(role) || false;
-      },
-
-      canAccess(feature) {
-        return feature.roles.some(r => this.hasRole(r));
-      },
-
-      // Filter out Keycloak internal roles (default-roles-*, offline_access, uma_authorization)
       userAppRoles() {
         const internal = ['default-roles-enterprise-demo', 'offline_access', 'uma_authorization'];
         return (this.user?.roles || []).filter(r => !internal.includes(r));
@@ -1311,21 +847,6 @@
 
       getBadgeClass(role) {
         return { admin: 'badge-admin', manager: 'badge-manager', viewer: 'badge-viewer' }[role] || 'badge-default';
-      },
-
-      decodedTokenJson() {
-        if (!this.accessToken) return '';
-        const payload = decodeJwt(this.accessToken);
-        if (!payload) return '(unable to decode token)';
-        // Surface the most relevant claims at the top
-        const ordered = {};
-        for (const k of ['sub', 'preferred_username', 'email', 'name', 'groups', 'realm_access', 'exp', 'iat', 'iss', 'aud']) {
-          if (payload[k] !== undefined) ordered[k] = payload[k];
-        }
-        for (const k of Object.keys(payload)) {
-          if (!(k in ordered)) ordered[k] = payload[k];
-        }
-        return JSON.stringify(ordered, null, 2);
       },
 
       generateRandomString(length) {

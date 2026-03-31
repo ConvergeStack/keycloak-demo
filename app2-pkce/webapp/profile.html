@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — App 2 OAuth2 PKCE · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --text-2: #334155; --text-muted: #64748b; --text-faint: #94a3b8;
+      --primary: #3b82f6; --primary-dark: #2563eb; --primary-light: #dbeafe;
+      --success: #10b981; --success-light: #dcfce7;
+      --warning: #f59e0b; --warning-light: #fef3c7;
+      --danger: #ef4444; --danger-light: #fee2e2;
+      --nav-bg: #0f172a; --code-bg: #1e293b; --code-text: #e2e8f0;
+      --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: .9375rem; line-height: 1.6; }
+
+    nav { background: var(--nav-bg); padding: 0 1.5rem; display: flex; align-items: center; gap: .75rem; height: 54px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+    .nav-brand { display: flex; align-items: center; gap: .45rem; color: #fff; font-weight: 700; font-size: .875rem; letter-spacing: .2px; white-space: nowrap; text-decoration: none; flex-shrink: 0; }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: .2rem; flex: 1; overflow-x: auto; }
+    .nav-links a { display: flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 5px; color: #94a3b8; text-decoration: none; font-size: .775rem; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s; }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip { display: flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset { display: flex; align-items: center; gap: .3rem; background: rgba(245,158,11,.14); color: #fbbf24; border: 1px solid rgba(245,158,11,.28); padding: .2rem .6rem; border-radius: 5px; font-size: .75rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    .inner-nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 1.5rem; position: sticky; top: 54px; z-index: 150; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .inner-nav-links { display: flex; gap: .2rem; overflow-x: auto; max-width: 1080px; margin: 0 auto; }
+    .inner-nav-links a { display: flex; align-items: center; gap: .35rem; padding: .55rem .875rem; color: var(--text-muted); text-decoration: none; font-size: .825rem; font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+    .main { max-width: 1080px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem 1.1rem; border: none; border-radius: 6px; font-size: .875rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+
+    .welcome-banner { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fff; padding: 1.5rem; border-radius: var(--radius); text-align: center; }
+    .welcome-banner h2 { font-size: 1.5rem; margin-bottom: .25rem; }
+    .welcome-banner p { opacity: .9; font-size: .95rem; }
+
+    .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .profile-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; }
+    .profile-label { font-size: .75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: .35rem; }
+    .profile-value { font-size: .95rem; font-weight: 500; color: var(--text); word-break: break-all; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; }
+
+    .alert { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-radius: 6px; font-size: .875rem; }
+    .alert-error  { background: var(--danger-light);  color: #991b1b; border: 1px solid #fca5a5; }
+    .alert button  { background: none; border: none; cursor: pointer; font-size: 1.1rem; margin-left: auto; opacity: .55; flex-shrink: 0; }
+
+    [x-cloak] { display: none !important; }
+    @media (max-width: 600px) { nav { padding: 0 1rem; } .main { padding: 1rem; } .inner-nav { padding: 0 1rem; } }
+  </style>
+</head>
+<body>
+<div x-data="profileApp()" x-init="init()" x-cloak>
+
+  <!-- ── Navigation ─────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+      <a href="http://localhost:3006">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        App6 Mobile
+      </a>
+      <a href="http://localhost:3007">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App7 Azure AD
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip" :class="isLoggedIn ? 'on' : 'off'">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+        <span x-show="isLoggedIn" x-text="userName"></span>
+        <span x-show="!isLoggedIn">Not signed in</span>
+      </div>
+      <button class="btn-reset" @click="resetSession()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Inner Nav ───────────────────────────────────────────── -->
+  <div class="inner-nav">
+    <div class="inner-nav-links">
+      <a href="index.html">⚡ PKCE Flow</a>
+      <a href="profile.html" class="active">👤 Profile</a>
+      <a href="tokens.html">🔍 Tokens</a>
+      <a href="setup.html">⚙️ Setup</a>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- Error -->
+    <div x-show="errorMessage" class="alert alert-error" style="display:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span x-text="errorMessage"></span>
+      <button @click="errorMessage = ''">&#x2715;</button>
+    </div>
+
+    <!-- Not logged in -->
+    <div x-show="!isLoggedIn">
+      <div class="alert alert-error">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>You must be logged in to view your profile. <a href="index.html" style="color:#991b1b;text-decoration:underline;font-weight:600">Go back to login</a></span>
+      </div>
+    </div>
+
+    <!-- Logged in -->
+    <div x-show="isLoggedIn" style="display:none">
+      <div class="welcome-banner">
+        <h2>Welcome, <span x-text="userName"></span>!</h2>
+        <p>Your user profile and authentication details</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          User Profile
+        </div>
+
+        <div class="profile-grid">
+          <div class="profile-item">
+            <div class="profile-label">Username</div>
+            <div class="profile-value" x-text="decodedToken?.preferred_username || 'N/A'"></div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Email</div>
+            <div class="profile-value" x-text="decodedToken?.email || 'N/A'"></div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Name</div>
+            <div class="profile-value" x-text="decodedToken?.name || 'N/A'"></div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Subject (sub)</div>
+            <div class="profile-value" x-text="decodedToken?.sub || 'N/A'"></div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Token Issued</div>
+            <div class="profile-value" x-text="formatDate(decodedToken?.iat)"></div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Token Expires</div>
+            <div class="profile-value" x-text="formatDate(decodedToken?.exp)"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Groups & Roles
+        </div>
+
+        <div style="margin-top:1rem;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem">
+          <div>
+            <div style="font-size:.85rem;font-weight:700;color:var(--text-muted);margin-bottom:.75rem">Groups</div>
+            <div style="display:flex;flex-direction:column;gap:.5rem">
+              <template x-for="group in (decodedToken?.groups || [])" :key="group">
+                <div style="background:var(--primary-light);border:1px solid var(--primary);color:var(--primary-dark);padding:.5rem .75rem;border-radius:5px;font-size:.85rem;font-weight:500">
+                  <span x-text="group"></span>
+                </div>
+              </template>
+              <div x-show="!decodedToken?.groups || decodedToken.groups.length === 0" style="color:var(--text-muted);font-size:.85rem">
+                No groups assigned
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:.85rem;font-weight:700;color:var(--text-muted);margin-bottom:.75rem">Realm Roles</div>
+            <div style="display:flex;flex-direction:column;gap:.5rem">
+              <template x-for="role in (decodedToken?.realm_access?.roles || [])" :key="role">
+                <div style="background:var(--success-light);border:1px solid var(--success);color:#166534;padding:.5rem .75rem;border-radius:5px;font-size:.85rem;font-weight:500">
+                  <span x-text="role"></span>
+                </div>
+              </template>
+              <div x-show="!decodedToken?.realm_access?.roles || decodedToken.realm_access.roles.length === 0" style="color:var(--text-muted);font-size:.85rem">
+                No roles assigned
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          Session
+        </div>
+
+        <div class="profile-grid" style="grid-template-columns:1fr">
+          <div class="profile-item">
+            <div class="profile-label">Authentication Method</div>
+            <div class="profile-value" style="color:var(--primary);font-weight:600">OAuth2 PKCE (RFC 7636)</div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Token Type</div>
+            <div class="profile-value">Bearer (JWT)</div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Realm</div>
+            <div class="profile-value" x-text="decodedToken?.iss?.split('/realms/')[1] || 'N/A'"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:1.5rem;display:flex;gap:.75rem;flex-wrap:wrap">
+          <button class="btn btn-danger" @click="logout()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /x-data -->
+
+<script>
+function profileApp() {
+  return {
+    isLoggedIn: false,
+    userName: '',
+    errorMessage: '',
+    decodedToken: null,
+
+    decodeJwt(token) {
+      try { return JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }
+      catch(e) { throw new Error('Failed to decode JWT: ' + e.message); }
+    },
+
+    formatDate(timestamp) {
+      if (!timestamp) return 'N/A';
+      const date = new Date(timestamp * 1000);
+      return date.toLocaleString();
+    },
+
+    init() {
+      try {
+        const accessToken = sessionStorage.getItem('access_token');
+        if (accessToken) {
+          this.decodedToken = this.decodeJwt(accessToken);
+          this.userName = this.decodedToken.preferred_username || this.decodedToken.email || 'User';
+          this.isLoggedIn = true;
+        } else {
+          this.isLoggedIn = false;
+        }
+      } catch(e) {
+        this.errorMessage = 'Failed to load profile: ' + e.message;
+      }
+    },
+
+    logout() {
+      sessionStorage.removeItem('access_token');
+      sessionStorage.removeItem('id_token');
+      sessionStorage.removeItem('pkce_verifier');
+      window.location.href = 'index.html';
+    },
+
+    resetSession() {
+      sessionStorage.clear();
+      window.location.href = 'index.html';
+    }
+  };
+}
+</script>
+</body>
+</html>

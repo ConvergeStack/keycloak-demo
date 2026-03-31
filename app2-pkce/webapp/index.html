@@ -36,6 +36,12 @@
     .btn-reset { display: flex; align-items: center; gap: .3rem; background: rgba(245,158,11,.14); color: #fbbf24; border: 1px solid rgba(245,158,11,.28); padding: .2rem .6rem; border-radius: 5px; font-size: .75rem; font-weight: 600; cursor: pointer; transition: background .15s; }
     .btn-reset:hover { background: rgba(245,158,11,.25); }
 
+    .inner-nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 1.5rem; position: sticky; top: 54px; z-index: 150; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .inner-nav-links { display: flex; gap: .2rem; overflow-x: auto; max-width: 1080px; margin: 0 auto; }
+    .inner-nav-links a { display: flex; align-items: center; gap: .35rem; padding: .55rem .875rem; color: var(--text-muted); text-decoration: none; font-size: .825rem; font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
     .main { max-width: 1080px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
 
     .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
@@ -112,17 +118,8 @@
     .welcome-banner h2 { font-size: 1.5rem; margin-bottom: .25rem; }
     .welcome-banner p { opacity: .9; font-size: .95rem; }
 
-    .setup-toggle { display: flex; align-items: center; gap: .5rem; cursor: pointer; user-select: none; }
-    .chevron { color: var(--text-muted); transition: transform .2s; }
-    .chevron.open { transform: rotate(90deg); }
-    .setup-body { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
-    .setup-step { background: var(--surface-2); border-left: 3px solid var(--primary); border-radius: 0 6px 6px 0; padding: .7rem 1rem; font-size: .85rem; line-height: 1.7; color: var(--text-2); }
-    .setup-step h4 { color: var(--text); font-size: .85rem; font-weight: 700; margin-bottom: .25rem; }
-    .setup-step code { background: #e2e8f0; color: #0f172a; padding: .1rem .35rem; border-radius: 4px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; }
-    .setup-warn { background: var(--warning-light); border-left: 3px solid var(--warning); border-radius: 0 6px 6px 0; padding: .6rem 1rem; font-size: .82rem; color: #78350f; }
-
     [x-cloak] { display: none !important; }
-    @media (max-width: 600px) { nav { padding: 0 1rem; } .main { padding: 1rem; } }
+    @media (max-width: 600px) { nav { padding: 0 1rem; } .main { padding: 1rem; } .inner-nav { padding: 0 1rem; } }
   </style>
 </head>
 <body>
@@ -177,6 +174,16 @@
       </button>
     </div>
   </nav>
+
+  <!-- ── Inner Nav ───────────────────────────────────────────── -->
+  <div class="inner-nav">
+    <div class="inner-nav-links">
+      <a href="index.html" class="active">⚡ PKCE Flow</a>
+      <a href="profile.html">👤 Profile</a>
+      <a href="tokens.html">🔍 Tokens</a>
+      <a href="setup.html">⚙️ Setup</a>
+    </div>
+  </div>
 
   <div class="main">
 
@@ -360,53 +367,6 @@
       </div>
     </div><!-- /post-login -->
 
-    <!-- ── Setup Guide (always visible) ──────────────────────────── -->
-    <div class="card">
-      <div class="setup-toggle card-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;cursor:pointer" @click="showSetup = !showSetup">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <h2 style="font-size:.9375rem;font-weight:700;flex:1">Keycloak Setup — App 2: OAuth2 PKCE</h2>
-        <svg class="chevron" :class="showSetup ? 'open' : ''" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg>
-      </div>
-
-      <div x-show="showSetup" class="setup-body" style="border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem">
-        <div class="setup-warn">
-          ⚠️ All steps are in the <strong>enterprise-demo</strong> realm. Log in to <a href="http://localhost:8080" style="color:#92400e">http://localhost:8080</a> (admin / admin) and switch realms.
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 1 — Create the <code>enterprise-demo</code> realm (if not yet done)</h4>
-          Realm dropdown → <strong>Create realm</strong> → Name: <code>enterprise-demo</code> → Enable → Create. Also create realm roles <code>admin</code>, <code>manager</code>, <code>viewer</code> (see App 1 setup for full group/user structure).
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 2 — Create client <code>oauth2-pkce-app</code></h4>
-          Clients → <strong>Create client</strong><br>
-          • Client ID: <code>oauth2-pkce-app</code> &nbsp;|&nbsp; Client type: <strong>OpenID Connect</strong><br>
-          • Capability config: Client authentication <strong>OFF</strong>, Standard flow <strong>ON</strong>, Direct access grants <strong>OFF</strong><br>
-          • Login settings: Valid redirect URIs: <code>http://localhost:3002/*</code> &nbsp;|&nbsp; Web Origins: <code>*</code><br>
-          • <strong>Advanced tab</strong> → "Proof Key for Code Exchange Code Challenge Method" → <strong>S256</strong><br>
-          <span style="color:var(--danger);font-weight:600">S256 enforcement is mandatory — without it Keycloak accepts requests without PKCE, defeating the security model.</span>
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 3 — Add Group Membership mapper</h4>
-          Clients → oauth2-pkce-app → <strong>Client scopes</strong> tab → click <code>oauth2-pkce-app-dedicated</code> → <strong>Add mapper</strong> → By configuration → <strong>Group Membership</strong><br>
-          • Name: <code>groups</code> &nbsp;|&nbsp; Token Claim Name: <code>groups</code> &nbsp;|&nbsp; Full group path: <strong>ON</strong> &nbsp;|&nbsp; Add to ID token: <strong>ON</strong> &nbsp;|&nbsp; Add to access token: <strong>ON</strong>
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 4 — Create test users (password <code>Demo1234!</code>)</h4>
-          alice (/admins) &nbsp;·&nbsp; bob (/engineering/backend) &nbsp;·&nbsp; carol (/engineering/frontend) &nbsp;·&nbsp; dave (/sales) &nbsp;·&nbsp; eve (/operations)<br>
-          Each: Credentials → Set password → Temporary: <strong>OFF</strong> → Groups → Join group
-        </div>
-
-        <div class="setup-step">
-          <h4>Step 5 — Verify PKCE enforcement</h4>
-          The step visualiser above shows all 5 PKCE steps live. If you see "Code mismatch", click <strong>Reset</strong> in the nav to clear stale sessionStorage state and try again. This clears the saved <code>pkce_verifier</code> so a fresh one is generated.
-        </div>
-      </div>
-    </div>
-
   </div><!-- /.main -->
 </div><!-- /x-data -->
 
@@ -417,7 +377,6 @@ function pkceApp() {
     userName: '',
     errorMessage: '',
     decodedToken: null,
-    showSetup: true,
     clientId: 'oauth2-pkce-app',
 
     step1: { verifier: '', done: false },
@@ -448,8 +407,7 @@ function pkceApp() {
 
     async init() {
       try {
-        // IMPORTANT: Check for callback FIRST before generating a new verifier.
-        // Generating first would overwrite sessionStorage and cause "Code mismatch".
+        // Check for callback FIRST before generating a new verifier
         const params = new URLSearchParams(window.location.search);
         const code = params.get('code');
 
@@ -517,6 +475,7 @@ function pkceApp() {
         this.userName = decoded.preferred_username || decoded.email || 'User';
         this.isLoggedIn = true;
         sessionStorage.setItem('access_token', data.access_token);
+        sessionStorage.setItem('id_token', data.id_token);
       } catch(e) {
         this.step4.status = 'error';
         this.step4.error = e.message;
@@ -527,6 +486,7 @@ function pkceApp() {
     logout() {
       sessionStorage.removeItem('pkce_verifier');
       sessionStorage.removeItem('access_token');
+      sessionStorage.removeItem('id_token');
       this.isLoggedIn = false;
       this.userName = '';
       this.decodedToken = null;

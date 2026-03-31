@@ -541,6 +541,214 @@ async function handler(req: Request): Promise<Response> {
       return json(await resp.json(), resp.status);
     }
 
+    // ── GET /api/users/export ────────────────────────────────────────────────
+    // Accept both /api/users/export and /api/users/export?realm=...
+    if (method === "GET" && (path === "/api/users/export" || path.startsWith("/api/users/export?"))) {
+      try {
+        const usersResp = await kcFetch(session, `/admin/realms/${realm}/users?max=1000`);
+        if (!usersResp.ok) return err(`Failed to fetch users: HTTP ${usersResp.status}`, usersResp.status);
+
+        const users = (await usersResp.json()) as {
+          id: string;
+          username: string;
+          email?: string;
+          firstName?: string;
+          lastName?: string;
+          enabled: boolean;
+          emailVerified?: boolean;
+          attributes?: Record<string, string[]>;
+          requiredActions?: string[];
+          federationLink?: string;
+        }[];
+
+        // For each user, fetch their groups and realm roles in parallel
+        const enriched = await Promise.all(users.map(async (u) => {
+          const [groupsResp, rolesResp] = await Promise.all([
+            kcFetch(session, `/admin/realms/${realm}/users/${u.id}/groups`),
+            kcFetch(session, `/admin/realms/${realm}/users/${u.id}/role-mappings/realm`),
+          ]);
+          const groups = groupsResp.ok
+            ? (await groupsResp.json() as { path: string }[]).map(g => g.path)
+            : [];
+          const roles = rolesResp.ok
+            ? (await rolesResp.json() as { name: string }[]).map(r => r.name)
+            : [];
+          return {
+            username: u.username,
+            email: u.email ?? "",
+            firstName: u.firstName ?? "",
+            lastName: u.lastName ?? "",
+            enabled: u.enabled,
+            emailVerified: u.emailVerified ?? false,
+            attributes: u.attributes ?? {},
+            requiredActions: u.requiredActions ?? [],
+            federationLink: u.federationLink ?? null,
+            groups,
+            roles,
+            // password intentionally omitted — not available from Keycloak
+          };
+        }));
+
+        const filename = `keycloak-users-${realm}-${new Date().toISOString().slice(0,10)}.json`;
+        return new Response(JSON.stringify(enriched, null, 2), {
+          headers: {
+            "Content-Type": "application/json",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+          },
+        });
+      } catch (e) {
+        return err(`Export failed: ${(e as Error).message}`);
+      }
+    }
+
+    // ── POST /api/users/import ───────────────────────────────────────────────
+    // Accept both /api/users/import and /api/users/import?realm=...
+    if (method === "POST" && (path === "/api/users/import" || path.startsWith("/api/users/import?"))) {
+      try {
+        const body = await req.json() as {
+          users: {
+            username: string;
+            email?: string;
+            firstName?: string;
+            lastName?: string;
+            enabled?: boolean;
+            emailVerified?: boolean;
+            password?: string;
+            attributes?: Record<string, string[]>;
+            groups?: string[];
+          }[];
+          overwrite?: boolean; // if true, update existing users instead of skipping
+        };
+
+        if (!Array.isArray(body.users) || body.users.length === 0) {
+          return err("Request body must be { users: [...], overwrite?: boolean }");
+        }
+
+        const overwrite = body.overwrite === true;
+        let created = 0;
+        let skipped = 0;
+        const errors: { username: string; error: string }[] = [];
+
+        // Fetch all groups once so we can resolve path → id
+        const groupsResp = await kcFetch(session, `/admin/realms/${realm}/groups?max=1000`);
+        type KcGroup = { id: string; name: string; path: string; subGroups?: KcGroup[] };
+        const allGroups: KcGroup[] = groupsResp.ok ? await groupsResp.json() as KcGroup[] : [];
+        function flattenGroups(gs: KcGroup[]): KcGroup[] {
+          return gs.flatMap(g => [g, ...flattenGroups(g.subGroups ?? [])]);
+        }
+        const groupMap = new Map<string, string>( // path → id
+          flattenGroups(allGroups).map(g => [g.path, g.id]),
+        );
+
+        for (const u of body.users) {
+          if (!u.username) {
+            errors.push({ username: "(missing)", error: "username is required" });
+            continue;
+          }
+          try {
+            // Check if user already exists
+            const existingResp = await kcFetch(
+              session,
+              `/admin/realms/${realm}/users?username=${encodeURIComponent(u.username)}&exact=true&max=1`,
+            );
+            const existing = existingResp.ok ? await existingResp.json() as { id: string }[] : [];
+
+            let userId: string;
+
+            if (existing.length > 0) {
+              if (!overwrite) {
+                skipped++;
+                continue;
+              }
+              // Update existing user
+              userId = existing[0].id;
+              await kcFetch(
+                session,
+                `/admin/realms/${realm}/users/${userId}`,
+                "PUT",
+                JSON.stringify({
+                  username: u.username,
+                  email: u.email ?? "",
+                  firstName: u.firstName ?? "",
+                  lastName: u.lastName ?? "",
+                  enabled: u.enabled ?? true,
+                  emailVerified: u.emailVerified ?? true,
+                  attributes: u.attributes ?? {},
+                }),
+              );
+            } else {
+              // Create new user
+              const createResp = await kcFetch(
+                session,
+                `/admin/realms/${realm}/users`,
+                "POST",
+                JSON.stringify({
+                  username: u.username,
+                  email: u.email ?? "",
+                  firstName: u.firstName ?? "",
+                  lastName: u.lastName ?? "",
+                  enabled: u.enabled ?? true,
+                  emailVerified: u.emailVerified ?? true,
+                  attributes: u.attributes ?? {},
+                }),
+              );
+              if (!createResp.ok) {
+                const text = await createResp.text();
+                errors.push({ username: u.username, error: `Create failed: ${text}` });
+                continue;
+              }
+              const location = createResp.headers.get("Location") ?? "";
+              userId = location.split("/").pop() ?? "";
+              created++;
+            }
+
+            if (!userId) {
+              errors.push({ username: u.username, error: "Could not determine user ID after create" });
+              continue;
+            }
+
+            // Set password if provided
+            if (u.password) {
+              await kcFetch(
+                session,
+                `/admin/realms/${realm}/users/${userId}/reset-password`,
+                "PUT",
+                JSON.stringify({ type: "password", value: u.password, temporary: false }),
+              );
+            }
+
+            // Assign groups if provided
+            if (u.groups && u.groups.length > 0) {
+              for (const groupPath of u.groups) {
+                const groupId = groupMap.get(groupPath);
+                if (groupId) {
+                  await kcFetch(
+                    session,
+                    `/admin/realms/${realm}/users/${userId}/groups/${groupId}`,
+                    "PUT",
+                  );
+                } else {
+                  errors.push({ username: u.username, error: `Group not found: ${groupPath}` });
+                }
+              }
+            }
+          } catch (e) {
+            errors.push({ username: u.username, error: (e as Error).message });
+          }
+        }
+
+        return json({
+          total: body.users.length,
+          created,
+          skipped,
+          updated: overwrite ? body.users.length - created - skipped - errors.length : 0,
+          errors,
+        });
+      } catch (e) {
+        return err(`Import failed: ${(e as Error).message}`);
+      }
+    }
+
     // ── POST /api/explore (raw proxy) ────────────────────────────────────────
     if (method === "POST" && path === "/api/explore") {
       const { path: kcPath, method: kcMethod, body: kcBody } = await req.json() as {

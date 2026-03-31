@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — App 3 SAML · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --text-2: #334155; --text-muted: #64748b; --text-faint: #94a3b8;
+      --primary: #3b82f6; --primary-dark: #2563eb; --primary-light: #dbeafe;
+      --success: #10b981; --success-light: #dcfce7;
+      --warning: #f59e0b; --warning-light: #fef3c7;
+      --danger: #ef4444; --danger-light: #fee2e2;
+      --nav-bg: #0f172a; --code-bg: #1e293b; --code-text: #e2e8f0;
+      --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: .9375rem; line-height: 1.6; }
+
+    nav { background: var(--nav-bg); padding: 0 1.5rem; display: flex; align-items: center; gap: .75rem; height: 54px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+    .nav-brand { display: flex; align-items: center; gap: .45rem; color: #fff; font-weight: 700; font-size: .875rem; white-space: nowrap; text-decoration: none; flex-shrink: 0; }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: .2rem; flex: 1; overflow-x: auto; }
+    .nav-links a { display: flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 5px; color: #94a3b8; text-decoration: none; font-size: .775rem; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s; }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip { display: flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset { display: flex; align-items: center; gap: .3rem; background: rgba(245,158,11,.14); color: #fbbf24; border: 1px solid rgba(245,158,11,.28); padding: .2rem .6rem; border-radius: 5px; font-size: .75rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    .inner-nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 1.5rem; position: sticky; top: 54px; z-index: 150; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .inner-nav-links { display: flex; gap: .2rem; overflow-x: auto; max-width: 1080px; margin: 0 auto; }
+    .inner-nav-links a { display: flex; align-items: center; gap: .35rem; padding: .55rem .875rem; color: var(--text-muted); text-decoration: none; font-size: .825rem; font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+    .main { max-width: 1080px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    .tip { position: relative; display: inline-flex; align-items: center; cursor: help; margin-left: 3px; vertical-align: middle; }
+    .tip svg { color: var(--text-faint); width: 13px; height: 13px; transition: color .15s; }
+    .tip:hover svg { color: var(--primary); }
+    .tip-box { display: none; position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%); background: var(--code-bg); color: #cbd5e1; font-size: .775rem; line-height: 1.55; font-weight: 400; padding: .6rem .8rem; border-radius: 6px; min-width: 200px; max-width: 300px; z-index: 400; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+    .tip:hover .tip-box { display: block; }
+    .tip-box::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--code-bg); }
+
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem 1.1rem; border: none; border-radius: 6px; font-size: .875rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+
+    .alert { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-radius: 6px; font-size: .875rem; }
+    .alert-error { background: var(--danger-light); color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-info { background: var(--primary-light); color: #1e40af; border: 1px solid #bfdbfe; }
+    .alert button { background: none; border: none; cursor: pointer; font-size: 1.1rem; margin-left: auto; opacity: .55; flex-shrink: 0; }
+
+    /* User profile grid */
+    .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: .875rem; }
+    .pfield { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: .7rem .9rem; }
+    .pfield label { display: block; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: .2rem; }
+    .pfield .val { color: var(--text); font-size: .875rem; word-break: break-all; }
+    .pfield .val.mono { font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; }
+
+    .tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+    .tag { padding: .18rem .55rem; border-radius: 12px; font-size: .72rem; font-weight: 700; }
+    .tag-blue { background: #dbeafe; color: #1e40af; }
+
+    .token-box pre { background: var(--code-bg); color: var(--code-text); padding: .75rem; border-radius: 6px; font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .73rem; line-height: 1.5; max-height: 280px; overflow: auto; margin-top: .5rem; }
+
+    .welcome-banner { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fff; padding: 1.5rem; border-radius: var(--radius); text-align: center; }
+    .welcome-banner h2 { font-size: 1.5rem; margin-bottom: .25rem; }
+
+    [x-cloak] { display: none !important; }
+    @media (max-width: 600px) { nav { padding: 0 1rem; } .main { padding: 1rem; } }
+  </style>
+</head>
+<body>
+<div x-data="profileApp()" x-init="init()" x-cloak>
+
+  <!-- ── Navigation ─────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+      <a href="http://localhost:3006">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        App6 Mobile
+      </a>
+      <a href="http://localhost:3007">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App7 Azure AD
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip" :class="isLoggedIn ? 'on' : 'off'">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+        <span x-show="isLoggedIn" x-text="userName"></span>
+        <span x-show="!isLoggedIn">Not signed in</span>
+      </div>
+      <button class="btn-reset" @click="resetSession()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Inner Navigation ─────────────────────────────────────────── -->
+  <div class="inner-nav">
+    <div class="inner-nav-links">
+      <a href="http://localhost:3003">🔐 SAML Login</a>
+      <a href="http://localhost:3003/profile" class="active">👤 Profile</a>
+      <a href="http://localhost:3003/setup">⚙️ Setup</a>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- Error -->
+    <div x-show="errorMessage" class="alert alert-error" style="display:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span x-text="errorMessage"></span>
+      <button @click="errorMessage = ''">&#x2715;</button>
+    </div>
+
+    <!-- ── Logged In ─────────────────────────────────────────────── -->
+    <div x-show="isLoggedIn" style="display:none">
+      <div class="welcome-banner">
+        <h2>Welcome, <span x-text="userName"></span>!</h2>
+        <p style="opacity:.9;font-size:.95rem">Authenticated via SAML 2.0 SP-Initiated SSO</p>
+      </div>
+
+      <!-- User Attributes -->
+      <div class="card" style="margin-top:1.25rem">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          SAML Assertion Attributes
+        </div>
+        <div class="profile-grid">
+          <div class="pfield">
+            <label>Name ID
+              <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">The primary identifier in the SAML assertion. Configured as "email" format in this demo. Equivalent to "sub" in OIDC — use this to identify the user in your SP's data store.</span></span>
+            </label>
+            <div class="val mono" x-text="userInfo.nameId || '—'"></div>
+          </div>
+          <div class="pfield" x-show="userInfo.attributes?.firstName">
+            <label>First Name</label>
+            <div class="val" x-text="userInfo.attributes?.firstName || '—'"></div>
+          </div>
+          <div class="pfield" x-show="userInfo.attributes?.lastName">
+            <label>Last Name</label>
+            <div class="val" x-text="userInfo.attributes?.lastName || '—'"></div>
+          </div>
+          <div class="pfield" x-show="userInfo.attributes?.email">
+            <label>Email</label>
+            <div class="val" x-text="userInfo.attributes?.email || '—'"></div>
+          </div>
+          <div class="pfield" x-show="userInfo.attributes?.groups?.length">
+            <label>Groups
+              <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Group membership from Keycloak's Group List mapper. Each group is a separate AttributeValue element in the XML. Requires "Single attribute: OFF" in the mapper config.</span></span>
+            </label>
+            <div class="tags">
+              <template x-for="g in (userInfo.attributes?.groups || [])" :key="g">
+                <span class="tag tag-blue" x-text="g"></span>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Raw Attributes -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+          Raw SAML Attributes (from Express backend)
+          <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Parsed by the saml2-js library. Standard SAML attributes use verbose OID-style URN names (e.g., urn:oid:0.9.2342.19200300.100.1.3 for email). Keycloak's built-in mappers use friendlier names when configured.</span></span>
+        </div>
+        <div class="token-box">
+          <pre x-text="JSON.stringify(userInfo.attributes, null, 2)"></pre>
+        </div>
+      </div>
+
+      <!-- Logout -->
+      <div class="card">
+        <div style="margin-top:.5rem">
+          <button class="btn btn-danger" @click="logout()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Logout
+          </button>
+        </div>
+      </div>
+    </div><!-- /logged-in -->
+
+    <!-- ── Not Logged In ──────────────────────────────────────────── -->
+    <div x-show="!isLoggedIn" style="display:none">
+      <div class="alert alert-info">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Not logged in. Go to the <a href="http://localhost:3003" style="color:#1e40af;text-decoration:underline;font-weight:600">login page</a> to authenticate.</span>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /x-data -->
+
+<script>
+function profileApp() {
+  return {
+    isLoggedIn: false,
+    userName: '',
+    errorMessage: '',
+    userInfo: { nameId: '', sessionIndex: '', attributes: {} },
+
+    async init() {
+      try {
+        const res = await fetch('/saml/userinfo');
+        if (res.ok) {
+          this.userInfo = await res.json();
+          this.isLoggedIn = true;
+          this.userName = this.userInfo.nameId || 'User';
+        } else {
+          this.isLoggedIn = false;
+        }
+      } catch(e) {
+        this.errorMessage = 'Failed to load profile: ' + e.message;
+        this.isLoggedIn = false;
+      }
+    },
+
+    async logout() {
+      try {
+        await fetch('http://localhost:3003/saml/logout');
+        this.isLoggedIn = false;
+        this.userName = '';
+        this.userInfo = { nameId: '', sessionIndex: '', attributes: {} };
+        window.location.href = 'http://localhost:3003/';
+      } catch(e) {
+        this.errorMessage = 'Logout failed: ' + e.message;
+      }
+    },
+
+    async resetSession() {
+      sessionStorage.clear();
+      try { await fetch('/saml/logout'); } catch {}
+      window.location.href = '/';
+    }
+  };
+}
+</script>
+</body>
+</html>

@@ -236,9 +236,15 @@ async function handler(req: Request): Promise<Response> {
   const method = req.method;
 
   try {
-    // ── Static ──────────────────────────────────────────────────────────────
+    // ── Static HTML pages ───────────────────────────────────────────────────
     if (method === "GET" && path === "/") {
       return await serveFile("./index.html", "text/html; charset=utf-8");
+    }
+    if (method === "GET" && path === "/profile") {
+      return await serveFile("./profile.html", "text/html; charset=utf-8");
+    }
+    if (method === "GET" && path === "/setup") {
+      return await serveFile("./setup.html", "text/html; charset=utf-8");
     }
 
     // ── GET /health ──────────────────────────────────────────────────────────

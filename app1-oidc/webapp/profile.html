@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App 1 — User Profile · Keycloak POC</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-muted: #64748b;
+      --text-faint: #94a3b8;
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --primary-light: #dbeafe;
+      --success: #10b981;
+      --success-light: #dcfce7;
+      --warning: #f59e0b;
+      --warning-light: #fef3c7;
+      --danger: #ef4444;
+      --danger-light: #fee2e2;
+      --nav-bg: #0f172a;
+      --code-bg: #1e293b;
+      --code-text: #e2e8f0;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9375rem;
+      line-height: 1.6;
+    }
+
+    /* ── Nav ─────────────────────────────────────────────────────── */
+    nav {
+      background: var(--nav-bg);
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      height: 54px;
+      position: sticky; top: 0; z-index: 200;
+      box-shadow: 0 1px 0 rgba(255,255,255,.05);
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 0.45rem;
+      color: #fff; font-weight: 700; font-size: 0.875rem;
+      letter-spacing: .2px; white-space: nowrap; text-decoration: none;
+      flex-shrink: 0;
+    }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep { width: 1px; height: 22px; background: rgba(255,255,255,.1); flex-shrink: 0; }
+    .nav-links { display: flex; gap: 0.2rem; flex: 1; overflow-x: auto; }
+    .nav-links a {
+      display: flex; align-items: center; gap: 0.35rem;
+      padding: 0.3rem 0.65rem; border-radius: 5px;
+      color: #94a3b8; text-decoration: none;
+      font-size: 0.775rem; font-weight: 500; white-space: nowrap;
+      transition: color .15s, background .15s;
+    }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+    .auth-chip {
+      display: flex; align-items: center; gap: 0.35rem;
+      padding: 0.2rem 0.65rem; border-radius: 20px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset {
+      display: flex; align-items: center; gap: 0.3rem;
+      background: rgba(245,158,11,.14); color: #fbbf24;
+      border: 1px solid rgba(245,158,11,.28);
+      padding: 0.2rem 0.6rem; border-radius: 5px;
+      font-size: 0.75rem; font-weight: 600; cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    /* ── Inner Nav ───────────────────────────────────────────────── */
+    .inner-nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      position: sticky;
+      top: 54px;
+      z-index: 150;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .inner-nav-links {
+      display: flex;
+      gap: 0.2rem;
+      overflow-x: auto;
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    .inner-nav-links a {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.55rem 0.875rem;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.825rem;
+      font-weight: 500;
+      white-space: nowrap;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -1px;
+      transition: color .15s, border-color .15s;
+    }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .main { max-width: 1080px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    /* ── Cards ───────────────────────────────────────────────────── */
+    .card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 1.5rem; }
+    .card-title {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.9375rem; font-weight: 700; color: var(--text);
+      margin-bottom: 1rem; padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    /* ── Info Tooltip ────────────────────────────────────────────── */
+    .tip { position: relative; display: inline-flex; align-items: center; cursor: help; margin-left: 3px; vertical-align: middle; }
+    .tip svg { color: var(--text-faint); width: 13px; height: 13px; transition: color .15s; }
+    .tip:hover svg { color: var(--primary); }
+    .tip-box {
+      display: none; position: absolute;
+      bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%);
+      background: var(--code-bg); color: #cbd5e1;
+      font-size: 0.775rem; line-height: 1.55; font-weight: 400;
+      padding: 0.6rem 0.8rem; border-radius: 6px;
+      min-width: 200px; max-width: 300px;
+      z-index: 400; pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+    }
+    .tip:hover .tip-box { display: block; }
+    .tip-box::after {
+      content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+      border: 5px solid transparent; border-top-color: var(--code-bg);
+    }
+
+    /* ── Buttons ─────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.5rem 1.1rem; border: none; border-radius: 6px;
+      font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: all .15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-secondary { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border-strong); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
+
+    /* ── Profile ─────────────────────────────────────────────────── */
+    .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.875rem; }
+    .pfield { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 0.7rem 0.9rem; }
+    .pfield label { display: block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 0.2rem; }
+    .pfield .val { color: var(--text); font-size: 0.875rem; word-break: break-all; }
+    .pfield .val.mono { font-family: 'SF Mono','Cascadia Code','Monaco',monospace; font-size: .78rem; }
+
+    /* ── Tags ────────────────────────────────────────────────────── */
+    .tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.2rem; }
+    .tag { padding: 0.18rem 0.55rem; border-radius: 12px; font-size: 0.72rem; font-weight: 700; }
+    .tag-blue   { background: #dbeafe; color: #1e40af; }
+    .tag-pink   { background: #fce7f3; color: #9d174d; }
+
+    /* ── Expiry ──────────────────────────────────────────────────── */
+    .expiry-bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; border-radius: 6px; font-size: 0.85rem; font-weight: 600; }
+    .expiry-bar.valid   { background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
+    .expiry-bar.expired { background: var(--danger-light);  color: #991b1b; border: 1px solid #fca5a5; }
+
+    /* ── Alerts ──────────────────────────────────────────────────── */
+    .alert { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.875rem; }
+    .alert-error  { background: var(--danger-light);  color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success{ background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
+    .alert-info   { background: var(--primary-light); color: #0c4a6e; border: 1px solid #bfdbfe; }
+    .alert button { background: none; border: none; cursor: pointer; font-size: 1.1rem; margin-left: auto; opacity: .55; line-height: 1; flex-shrink: 0; }
+
+    /* ── Actions ─────────────────────────────────────────────────── */
+    .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+    /* ── Misc ────────────────────────────────────────────────────── */
+    [x-cloak] { display: none !important; }
+
+    @media (max-width: 600px) {
+      nav { padding: 0 1rem; }
+      .main { padding: 1rem; }
+      .inner-nav { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+<div x-data="profileApp()" x-init="initializeApp()" x-cloak>
+
+  <!-- ── Navigation ─────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+      <a href="http://localhost:3006">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        App6 Mobile
+      </a>
+      <a href="http://localhost:3007">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App7 Azure AD
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip" :class="isLoggedIn ? 'on' : 'off'">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <template x-if="isLoggedIn"><path d="M9 12l2 2 4-4"/></template>
+        </svg>
+        <span x-show="isLoggedIn" x-text="userInfo.name || 'Authenticated'"></span>
+        <span x-show="!isLoggedIn">Not signed in</span>
+      </div>
+      <button class="btn-reset" @click="resetSession()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Inner Nav ──────────────────────────────────────────────── -->
+  <div class="inner-nav">
+    <div class="inner-nav-links">
+      <a href="index.html">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10a7 7 0 1 1-14 0V7z"/></svg>
+        Login
+      </a>
+      <a href="profile.html" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Profile
+      </a>
+      <a href="tokens.html">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        Tokens
+      </a>
+      <a href="setup.html">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Setup
+      </a>
+    </div>
+  </div>
+
+  <!-- ── Main ───────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- Not logged in message -->
+    <div x-show="!isLoggedIn" class="card" style="display:none">
+      <div class="alert alert-info">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        <div>
+          <strong>Not logged in</strong> — Please <a href="index.html" style="color:var(--primary);font-weight:600">log in</a> to view your profile.
+        </div>
+      </div>
+    </div>
+
+    <!-- User Profile (logged in) -->
+    <div x-show="isLoggedIn" style="display:none">
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Authenticated User
+        </div>
+
+        <div class="profile-grid">
+          <div class="pfield">
+            <label>Full Name</label>
+            <div class="val" x-text="userInfo.name || '—'"></div>
+          </div>
+          <div class="pfield">
+            <label>Email</label>
+            <div class="val" x-text="userInfo.email || '—'"></div>
+          </div>
+          <div class="pfield">
+            <label>
+              Subject (sub)
+              <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Stable, unique identifier for the user in this realm. Use this (not username/email) as a foreign key in your application's database — it never changes even if the user renames themselves.</span></span>
+            </label>
+            <div class="val mono" x-text="userInfo.sub || '—'"></div>
+          </div>
+          <div class="pfield">
+            <label>Groups
+              <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Organizational groups from the ID Token "groups" claim. Requires a Group Membership mapper on the client. Groups are flat paths: /admins, /engineering/backend.</span></span>
+            </label>
+            <div class="tags">
+              <template x-for="g in userInfo.groups" :key="g"><span class="tag tag-blue" x-text="g"></span></template>
+              <span x-show="userInfo.groups.length === 0" style="font-size:.8rem;color:var(--text-faint)">No groups</span>
+            </div>
+          </div>
+          <div class="pfield">
+            <label>Realm Roles
+              <span class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="tip-box">Roles from realm_access.roles in the Access Token. Used for coarse-grained RBAC. Inherited from group role mappings — alice gets admin+viewer because she's in /admins which has those roles assigned.</span></span>
+            </label>
+            <div class="tags">
+              <template x-for="r in userInfo.roles" :key="r"><span class="tag tag-pink" x-text="r"></span></template>
+              <span x-show="userInfo.roles.length === 0" style="font-size:.8rem;color:var(--text-faint)">No roles</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Expiry timer -->
+        <div class="expiry-bar" :class="isTokenExpired() ? 'expired' : 'valid'" style="margin-top:1rem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+          <span x-text="tokenExpiryMessage"></span>
+        </div>
+
+        <!-- Status -->
+        <div x-show="statusMessage" class="alert" :class="'alert-' + statusType" style="margin-top:.75rem; display:none">
+          <span x-text="statusMessage"></span>
+        </div>
+
+        <!-- Actions -->
+        <div class="actions" style="margin-top:1rem">
+          <button class="btn btn-secondary" @click="refreshToken()" :disabled="isRefreshing">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23,4 23,10 17,10"/><polyline points="1,20 1,14 7,14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span x-text="isRefreshing ? 'Refreshing…' : 'Refresh Token'"></span>
+          </button>
+          <button class="btn btn-secondary" @click="copyTokenToClipboard('access')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy Access Token
+          </button>
+          <button class="btn btn-secondary" @click="copyTokenToClipboard('id')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy ID Token
+          </button>
+          <button class="btn btn-danger" @click="logout()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /x-data -->
+
+<script>
+function profileApp() {
+  return {
+    isLoggedIn: false,
+    statusMessage: '',
+    statusType: '',
+    isRefreshing: false,
+    tokenExpiryMessage: '',
+
+    userInfo: { name: '', email: '', sub: '', groups: [], roles: [] },
+    tokens: { accessToken: '', idToken: '', refreshToken: '', accessTokenPayload: {}, idTokenPayload: {} },
+
+    keycloakUrl: 'http://localhost:8080/realms/enterprise-demo',
+    clientId: 'oidc-web-app',
+
+    initializeApp() {
+      this.restoreSession();
+      if (this.isLoggedIn) {
+        this.startTokenExpiryTimer();
+      }
+    },
+
+    async refreshToken() {
+      if (!this.tokens.refreshToken) { this.showStatus('No refresh token', 'error'); return; }
+      this.isRefreshing = true;
+      try {
+        const res = await fetch(`${this.keycloakUrl}/protocol/openid-connect/token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: this.tokens.refreshToken, client_id: this.clientId })
+        });
+        if (!res.ok) throw new Error(`Refresh failed: ${res.status}`);
+        const data = await res.json();
+        this.tokens.accessToken = data.access_token;
+        this.tokens.idToken = data.id_token;
+        this.tokens.refreshToken = data.refresh_token;
+        this.tokens.accessTokenPayload = this.decodeJwt(data.access_token);
+        this.tokens.idTokenPayload = this.decodeJwt(data.id_token);
+        this.populateUserInfo();
+        this.saveSession();
+        this.showStatus('Token refreshed', 'success');
+      } catch (err) {
+        this.showStatus(`Refresh failed: ${err.message}`, 'error');
+      } finally {
+        this.isRefreshing = false;
+      }
+    },
+
+    async logout() {
+      await fetch(`${this.keycloakUrl}/protocol/openid-connect/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: this.clientId, id_token_hint: this.tokens.idToken })
+      }).catch(() => {});
+      this.clearSession();
+      this.isLoggedIn = false;
+      window.location.href = 'index.html';
+    },
+
+    decodeJwt(token) {
+      try { return JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }
+      catch { return {}; }
+    },
+
+    populateUserInfo() {
+      const id = this.tokens.idTokenPayload;
+      this.userInfo.name   = id.name || id.preferred_username || '—';
+      this.userInfo.email  = id.email || '—';
+      this.userInfo.sub    = id.sub || '—';
+      this.userInfo.groups = id.groups || [];
+      this.userInfo.roles  = id.realm_access?.roles || [];
+    },
+
+    isTokenExpired() {
+      if (!this.tokens.accessTokenPayload.exp) return false;
+      return (this.tokens.accessTokenPayload.exp * 1000) < Date.now();
+    },
+
+    startTokenExpiryTimer() {
+      setInterval(() => {
+        if (!this.isLoggedIn || !this.tokens.accessTokenPayload.exp) return;
+        const remaining = this.tokens.accessTokenPayload.exp * 1000 - Date.now();
+        if (remaining <= 0) {
+          this.tokenExpiryMessage = 'Access token expired — click Refresh Token or log in again';
+        } else {
+          const m = Math.floor(remaining / 60000), s = Math.floor((remaining % 60000) / 1000);
+          this.tokenExpiryMessage = `Access token valid · expires in ${m}m ${s}s`;
+        }
+      }, 1000);
+    },
+
+    copyTokenToClipboard(type) {
+      const token = type === 'access' ? this.tokens.accessToken : this.tokens.idToken;
+      navigator.clipboard.writeText(token).then(() => {
+        this.showStatus(`${type === 'access' ? 'Access' : 'ID'} token copied`, 'success');
+      }).catch(() => this.showStatus('Copy failed', 'error'));
+    },
+
+    saveSession() {
+      sessionStorage.setItem('oidc_tokens', JSON.stringify(this.tokens));
+    },
+
+    restoreSession() {
+      const stored = sessionStorage.getItem('oidc_tokens');
+      if (stored) {
+        try { this.tokens = JSON.parse(stored); this.populateUserInfo(); this.isLoggedIn = true; }
+        catch { this.clearSession(); }
+      }
+    },
+
+    clearSession() {
+      sessionStorage.removeItem('oidc_tokens');
+      sessionStorage.removeItem('oidc_state');
+      this.tokens = { accessToken: '', idToken: '', refreshToken: '', accessTokenPayload: {}, idTokenPayload: {} };
+      this.userInfo = { name: '', email: '', sub: '', groups: [], roles: [] };
+    },
+
+    showStatus(msg, type) {
+      this.statusMessage = msg; this.statusType = type;
+      if (type !== 'loading') setTimeout(() => { this.statusMessage = ''; }, 5000);
+    },
+
+    resetSession() {
+      sessionStorage.clear();
+      window.location.href = 'index.html';
+    }
+  };
+}
+</script>
+</body>
+</html>

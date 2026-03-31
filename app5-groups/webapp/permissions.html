@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keycloak POC — App 5: Permissions</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    /* ── Design tokens ─────────────────────────────────────────────────── */
+    :root {
+      --bg:           #f1f5f9;
+      --surface:      #ffffff;
+      --surface-2:    #f8fafc;
+      --border:       #e2e8f0;
+      --border-strong:#cbd5e1;
+      --text:         #0f172a;
+      --text-2:       #334155;
+      --text-muted:   #64748b;
+      --text-faint:   #94a3b8;
+      --primary:      #3b82f6;
+      --primary-dark: #2563eb;
+      --primary-light:#dbeafe;
+      --success:      #10b981;
+      --warning:      #f59e0b;
+      --danger:       #ef4444;
+      --nav-bg:       #0f172a;
+      --code-bg:      #1e293b;
+      --code-text:    #e2e8f0;
+      --radius:       8px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [x-cloak] { display: none !important; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9375rem;
+      line-height: 1.6;
+    }
+
+    /* ── Navigation ────────────────────────────────────────────────────── */
+    nav {
+      background: var(--nav-bg);
+      height: 54px;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: 0 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: 0 1px 0 rgba(255,255,255,.05);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      color: #fff;
+      font-weight: 700;
+      font-size: .875rem;
+      letter-spacing: .2px;
+      white-space: nowrap;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .nav-brand svg { color: #60a5fa; }
+    .nav-sep {
+      width: 1px;
+      height: 22px;
+      background: rgba(255,255,255,.1);
+      flex-shrink: 0;
+    }
+    .nav-links {
+      display: flex;
+      gap: .2rem;
+      flex: 1;
+      overflow-x: auto;
+    }
+    .nav-links a {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: .775rem;
+      font-weight: 500;
+      padding: .3rem .65rem;
+      border-radius: 5px;
+      transition: color .15s, background .15s;
+      white-space: nowrap;
+    }
+    .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+    .nav-links a.active { color: #fff; background: rgba(59,130,246,.22); }
+    .nav-links a.active svg { color: #60a5fa; }
+    .nav-right { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .auth-chip {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      font-size: .75rem;
+      padding: .2rem .65rem;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .auth-chip.on  { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .auth-chip.off { background: rgba(255,255,255,.05); color: #64748b; border: 1px solid rgba(255,255,255,.08); }
+    .btn-reset {
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+      background: rgba(245,158,11,.14);
+      color: #fbbf24;
+      border: 1px solid rgba(245,158,11,.28);
+      padding: .2rem .6rem;
+      border-radius: 5px;
+      font-size: .75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-reset:hover { background: rgba(245,158,11,.25); }
+
+    /* ── Inner navigation ──────────────────────────────────────────────── */
+    .inner-nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 1.5rem; position: sticky; top: 54px; z-index: 150; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .inner-nav-links { display: flex; gap: .2rem; overflow-x: auto; max-width: 1080px; margin: 0 auto; }
+    .inner-nav-links a { display: flex; align-items: center; gap: .35rem; padding: .55rem .875rem; color: var(--text-muted); text-decoration: none; font-size: .825rem; font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 24px 60px;
+    }
+
+    /* ── Cards ─────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title svg { color: var(--primary); flex-shrink: 0; }
+
+    /* ── Tooltips ──────────────────────────────────────────────────────── */
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: help;
+      color: var(--text-muted);
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+    .tip svg { width: 14px; height: 14px; }
+    .tip-box {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 400;
+      line-height: 1.55;
+      padding: 10px 13px;
+      border-radius: 6px;
+      width: 280px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+      z-index: 999;
+      pointer-events: none;
+      white-space: normal;
+    }
+    .tip-box::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #0f172a;
+    }
+    .tip:hover .tip-box { display: block; }
+
+    /* ── Permission matrix table ───────────────────────────────────────── */
+    .perm-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .perm-table th {
+      background: var(--surface-2);
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--text-muted);
+      border-bottom: 2px solid var(--border);
+    }
+    .perm-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: middle; }
+    .perm-table tr:last-child td { border-bottom: none; }
+    .perm-table tr.row-allowed { background: #f0fdf4; }
+    .perm-table tr.row-allowed td:first-child { font-weight: 600; color: var(--text); }
+    .perm-cell { text-align: center; }
+    .perm-yes { color: #16a34a; font-size: 16px; font-weight: 700; }
+    .perm-no  { color: var(--text-faint); font-size: 14px; }
+    .perm-you { background: #dcfce7; }
+    .perm-na  { background: var(--surface-2); }
+    .feature-col { min-width: 200px; }
+    .req-roles { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-weight: 400; }
+
+    /* ── Protected resource panels ─────────────────────────────────────── */
+    .panels-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 6px;
+    }
+    @media (max-width: 900px) { .panels-grid { grid-template-columns: 1fr; } }
+    .res-panel {
+      border-radius: var(--radius);
+      padding: 20px;
+      border: 2px solid;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 130px;
+      justify-content: center;
+    }
+    .res-panel.allowed {
+      border-color: var(--success);
+      background: #f0fdf4;
+    }
+    .res-panel.denied {
+      border-color: #fca5a5;
+      background: #fef2f2;
+    }
+    .res-panel-icon { font-size: 22px; }
+    .res-panel-title {
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .res-panel.allowed .res-panel-title { color: #166534; }
+    .res-panel.denied  .res-panel-title { color: #991b1b; }
+    .res-panel-desc {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .res-panel.allowed .res-panel-desc { color: #15803d; }
+    .res-panel.denied  .res-panel-desc { color: #dc2626; }
+    .res-status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .res-panel.allowed .res-status-chip { color: #16a34a; }
+    .res-panel.denied  .res-status-chip { color: #ef4444; }
+
+    /* ── Badges ────────────────────────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 2px 3px 2px 0;
+    }
+    .badge-admin   { background: #fee2e2; color: #991b1b; }
+    .badge-manager { background: #fed7aa; color: #92400e; }
+    .badge-viewer  { background: #dbeafe; color: #1e40af; }
+
+    /* ── Not logged in message ─────────────────────────────────────────── */
+    .not-logged-in {
+      text-align: center;
+      padding: 40px 20px;
+    }
+    .not-logged-in h2 {
+      font-size: 18px;
+      margin-bottom: 12px;
+      color: var(--text-muted);
+    }
+    .not-logged-in p {
+      color: var(--text-2);
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+<div x-data="app()" x-init="init()" x-cloak>
+
+  <!-- ── Navigation ───────────────────────────────────────────────────── -->
+  <nav>
+    <span class="nav-brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Keycloak POC
+    </span>
+    <div class="nav-sep"></div>
+    <div class="nav-links">
+      <a href="http://localhost:3001">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        App1 OIDC
+      </a>
+      <a href="http://localhost:3002">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        App2 PKCE
+      </a>
+      <a href="http://localhost:3003">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        App3 SAML
+      </a>
+      <a href="http://localhost:3004">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        App4 Admin API
+      </a>
+      <a href="http://localhost:3005" class="active">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        App5 Groups
+      </a>
+      <a href="http://localhost:3006">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        App6 Mobile
+      </a>
+      <a href="http://localhost:3007">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        App7 Azure AD
+      </a>
+    </div>
+    <div class="nav-right">
+      <div class="auth-chip" :class="isLoggedIn ? 'on' : 'off'">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <template x-if="isLoggedIn"><path d="M9 12l2 2 4-4"/></template>
+        </svg>
+        <span x-show="isLoggedIn" x-text="user?.name || 'Authenticated'"></span>
+        <span x-show="!isLoggedIn">Not signed in</span>
+      </div>
+      <button class="btn-reset" @click="resetSession()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+        Reset
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Inner Navigation ─────────────────────────────────────────────── -->
+  <div class="inner-nav">
+    <div class="inner-nav-links">
+      <a href="index.html">Overview</a>
+      <a href="permissions.html" class="active">Permissions</a>
+      <a href="groups.html">Groups & Token</a>
+      <a href="setup.html">Setup Guide</a>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- ════════════════════ NOT LOGGED IN ════════════════════ -->
+    <template x-if="!isLoggedIn">
+      <div class="not-logged-in">
+        <h2>Not logged in</h2>
+        <p>Please <a href="index.html">return to the Overview page</a> and log in to view your permissions.</p>
+      </div>
+    </template>
+
+    <!-- ════════════════════ PERMISSIONS VIEW ════════════════════ -->
+    <template x-if="isLoggedIn">
+      <div>
+        <!-- Permission matrix -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+            Permission Matrix
+            <span class="tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span class="tip-box">This matrix is evaluated entirely client-side using the roles extracted from your JWT Access Token. Rows highlighted in green indicate features you can access. In production, you'd also enforce these checks server-side — never trust client-side-only authorization for sensitive operations.</span>
+            </span>
+          </div>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Green rows = accessible with your current roles. Your column is highlighted.</p>
+          <table class="perm-table">
+            <thead>
+              <tr>
+                <th class="feature-col">Feature / Action</th>
+                <th :class="['perm-cell', hasRole('admin')   ? 'perm-you' : '']">admin</th>
+                <th :class="['perm-cell', hasRole('manager') ? 'perm-you' : '']">manager</th>
+                <th :class="['perm-cell', hasRole('viewer')  ? 'perm-you' : '']">viewer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="feat in permissions" :key="feat.name">
+                <tr :class="canAccess(feat) ? 'row-allowed' : ''">
+                  <td class="feature-col">
+                    <div x-text="feat.name"></div>
+                    <div class="req-roles">requires: <span x-text="feat.roles.join(', ')"></span></div>
+                  </td>
+                  <td :class="['perm-cell', hasRole('admin')   ? 'perm-you' : 'perm-na']">
+                    <span :class="feat.roles.includes('admin')   ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('admin')   ? '✓' : '—'"></span>
+                  </td>
+                  <td :class="['perm-cell', hasRole('manager') ? 'perm-you' : 'perm-na']">
+                    <span :class="feat.roles.includes('manager') ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('manager') ? '✓' : '—'"></span>
+                  </td>
+                  <td :class="['perm-cell', hasRole('viewer')  ? 'perm-you' : 'perm-na']">
+                    <span :class="feat.roles.includes('viewer')  ? 'perm-yes' : 'perm-no'" x-text="feat.roles.includes('viewer')  ? '✓' : '—'"></span>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Protected resource panels -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Protected Resources
+            <span class="tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span class="tip-box">Each panel simulates a gated application section. In a real app, the backend API would also validate the Bearer token on every request and enforce the same role checks — client-side checks alone are not sufficient for security.</span>
+            </span>
+          </div>
+          <div class="panels-grid">
+            <!-- Admin: User Management -->
+            <div :class="['res-panel', hasRole('admin') ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">👤</div>
+              <div class="res-panel-title">User Management Console</div>
+              <div class="res-panel-desc" x-show="hasRole('admin')">Access granted — view accounts, manage roles, configure password policies.</div>
+              <div class="res-panel-desc" x-show="!hasRole('admin')">Access denied — requires the <strong>admin</strong> role. Log in as <code>alice</code> to unlock.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="hasRole('admin') ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· admin</span>
+              </div>
+            </div>
+
+            <!-- Manager+Admin: Records Editor -->
+            <div :class="['res-panel', (hasRole('manager') || hasRole('admin')) ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">📝</div>
+              <div class="res-panel-title">Records Editor</div>
+              <div class="res-panel-desc" x-show="hasRole('manager') || hasRole('admin')">Access granted — create, edit, and archive business records.</div>
+              <div class="res-panel-desc" x-show="!hasRole('manager') && !hasRole('admin')">Access denied — requires <strong>manager</strong> or <strong>admin</strong>. Log in as <code>alice</code> or <code>bob</code>.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('manager') || hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('manager') && !hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="(hasRole('manager') || hasRole('admin')) ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· manager | admin</span>
+              </div>
+            </div>
+
+            <!-- Viewer+: Analytics Dashboard -->
+            <div :class="['res-panel', (hasRole('viewer') || hasRole('manager') || hasRole('admin')) ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">📊</div>
+              <div class="res-panel-title">Analytics Dashboard</div>
+              <div class="res-panel-desc" x-show="hasRole('viewer') || hasRole('manager') || hasRole('admin')">Access granted — view usage metrics, trend reports, and dashboards.</div>
+              <div class="res-panel-desc" x-show="!hasRole('viewer') && !hasRole('manager') && !hasRole('admin')">Access denied — requires at least the <strong>viewer</strong> role.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('viewer') || hasRole('manager') || hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('viewer') && !hasRole('manager') && !hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="(hasRole('viewer') || hasRole('manager') || hasRole('admin')) ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· viewer | manager | admin</span>
+              </div>
+            </div>
+
+            <!-- Admin: System Config -->
+            <div :class="['res-panel', hasRole('admin') ? 'allowed' : 'denied']">
+              <div class="res-panel-icon">⚙️</div>
+              <div class="res-panel-title">System Configuration</div>
+              <div class="res-panel-desc" x-show="hasRole('admin')">Access granted — manage infrastructure settings, integrations, and system-wide configuration.</div>
+              <div class="res-panel-desc" x-show="!hasRole('admin')">Access denied — requires the <strong>admin</strong> role. Log in as <code>alice</code> to unlock.</div>
+              <div class="res-status-chip">
+                <template x-if="hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </template>
+                <template x-if="!hasRole('admin')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </template>
+                <span x-text="hasRole('admin') ? 'ALLOWED' : 'DENIED'"></span>
+                <span style="font-weight:400; opacity:.7;">· admin</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+  </div><!-- /container -->
+</div><!-- /x-data -->
+
+<script>
+  function decodeJwt(token) {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    try {
+      return JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    } catch { return null; }
+  }
+
+  function app() {
+    return {
+      isLoggedIn:  false,
+      user:        null,
+      accessToken: null,
+      idToken:     null,
+
+      permissions: [
+        { name: 'View Dashboard',     roles: ['admin', 'manager', 'viewer'] },
+        { name: 'View Reports',       roles: ['admin', 'manager', 'viewer'] },
+        { name: 'Export Data',        roles: ['admin', 'manager'] },
+        { name: 'Edit Records',       roles: ['admin', 'manager'] },
+        { name: 'Delete Records',     roles: ['admin'] },
+        { name: 'Manage Users',       roles: ['admin'] },
+        { name: 'System Configuration', roles: ['admin'] },
+      ],
+
+      init() {
+        const storedAccess = sessionStorage.getItem('access_token');
+        const storedId     = sessionStorage.getItem('id_token');
+        if (storedAccess) {
+          this.accessToken = storedAccess;
+          this.idToken     = storedId;
+          this.loadUserFromToken();
+        }
+      },
+
+      loadUserFromToken() {
+        if (!this.idToken) return;
+        const id     = decodeJwt(this.idToken);
+        const access = decodeJwt(this.accessToken);
+        if (!id || !access) return;
+
+        this.user = {
+          name:   id.name || id.preferred_username,
+          email:  id.email,
+          roles:  access.realm_access?.roles || [],
+          groups: access.groups || id.groups || [],
+        };
+        this.isLoggedIn = true;
+      },
+
+      hasRole(role) {
+        return this.user?.roles?.includes(role) || false;
+      },
+
+      canAccess(feature) {
+        return feature.roles.some(r => this.hasRole(r));
+      },
+
+      resetSession() {
+        sessionStorage.clear();
+        window.location.href = '/';
+      },
+    };
+  }
+</script>
+</body>
+</html>

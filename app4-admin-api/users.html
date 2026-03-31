@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Users — App 4 Admin API</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg:#f1f5f9; --surface:#ffffff; --surface-2:#f8fafc;
+      --border:#e2e8f0; --border-strong:#cbd5e1;
+      --text:#0f172a; --text-2:#334155; --text-muted:#64748b; --text-faint:#94a3b8;
+      --primary:#3b82f6; --primary-dark:#2563eb; --primary-light:#dbeafe;
+      --success:#10b981; --success-light:#dcfce7;
+      --warning:#f59e0b; --warning-light:#fef3c7;
+      --danger:#ef4444; --danger-light:#fee2e2;
+      --nav-bg:#0f172a; --code-bg:#1e293b; --code-text:#e2e8f0;
+      --radius:8px; --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+    }
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:.9375rem;line-height:1.6;}
+
+    /* ── TOP NAV ─────────────────────────────────────────────────────────── */
+    nav{background:var(--nav-bg);padding:0 1.5rem;display:flex;align-items:center;gap:.75rem;height:54px;position:sticky;top:0;z-index:200;box-shadow:0 1px 0 rgba(255,255,255,.05);}
+    .nav-brand{display:flex;align-items:center;gap:.45rem;color:#fff;font-weight:700;font-size:.875rem;white-space:nowrap;text-decoration:none;flex-shrink:0;}
+    .nav-brand svg{color:#60a5fa;}
+    .nav-sep{width:1px;height:22px;background:rgba(255,255,255,.1);flex-shrink:0;}
+    .nav-links{display:flex;gap:.2rem;flex:1;overflow-x:auto;}
+    .nav-links a{display:flex;align-items:center;gap:.35rem;padding:.3rem .65rem;border-radius:5px;color:#94a3b8;text-decoration:none;font-size:.775rem;font-weight:500;white-space:nowrap;transition:color .15s,background .15s;}
+    .nav-links a:hover{color:#e2e8f0;background:rgba(255,255,255,.06);}
+    .nav-links a.active{color:#fff;background:rgba(59,130,246,.22);}
+    .nav-right{display:flex;align-items:center;gap:.5rem;flex-shrink:0;}
+    .auth-chip{display:flex;align-items:center;gap:.35rem;padding:.2rem .65rem;border-radius:20px;font-size:.75rem;font-weight:600;}
+    .auth-chip.on{background:rgba(16,185,129,.18);color:#34d399;border:1px solid rgba(16,185,129,.3);}
+    .auth-chip.off{background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.08);}
+    .btn-reset{display:flex;align-items:center;gap:.3rem;background:rgba(245,158,11,.14);color:#fbbf24;border:1px solid rgba(245,158,11,.28);padding:.2rem .6rem;border-radius:5px;font-size:.75rem;font-weight:600;cursor:pointer;transition:background .15s;}
+    .btn-reset:hover{background:rgba(245,158,11,.25);}
+
+    /* ── INNER NAV ───────────────────────────────────────────────────────── */
+    .inner-nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem;position:sticky;top:54px;z-index:150;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+    .inner-nav-links{display:flex;gap:.2rem;overflow-x:auto;max-width:1300px;margin:0 auto;}
+    .inner-nav-links a{display:flex;align-items:center;gap:.35rem;padding:.55rem .875rem;color:var(--text-muted);text-decoration:none;font-size:.825rem;font-weight:500;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-1px;transition:color .15s,border-color .15s;}
+    .inner-nav-links a:hover{color:var(--text);}
+    .inner-nav-links a.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;}
+
+    /* ── LAYOUT ──────────────────────────────────────────────────────────── */
+    .main{max-width:1300px;margin:0 auto;padding:1.5rem;display:flex;flex-direction:column;gap:1.25rem;}
+
+    /* ── CARDS ───────────────────────────────────────────────────────────── */
+    .card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);padding:1.5rem;}
+    .card-title{display:flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:700;color:var(--text);margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--border);}
+    .card-title svg{color:var(--primary);flex-shrink:0;}
+    .card-subtitle{font-size:.78rem;font-weight:400;color:var(--text-muted);margin-left:.25rem;}
+
+    /* ── BUTTONS ─────────────────────────────────────────────────────────── */
+    .btn{display:inline-flex;align-items:center;gap:.4rem;padding:.5rem 1.1rem;border:none;border-radius:6px;font-size:.875rem;font-weight:600;cursor:pointer;transition:all .15s;}
+    .btn-primary{background:var(--primary);color:#fff;}
+    .btn-primary:hover:not(:disabled){background:var(--primary-dark);}
+    .btn-sm{padding:.3rem .7rem;font-size:.8rem;}
+    .btn-xs{padding:.2rem .5rem;font-size:.75rem;}
+    .btn-secondary{background:var(--surface-2);color:var(--text-2);border:1px solid var(--border-strong);}
+    .btn-secondary:hover:not(:disabled){background:var(--border);}
+    .btn-danger{background:var(--danger);color:#fff;}
+    .btn-danger:hover:not(:disabled){background:#dc2626;}
+    .btn-warning{background:var(--warning);color:#fff;}
+    .btn-warning:hover:not(:disabled){background:#d97706;}
+    .btn-success{background:var(--success);color:#fff;}
+    .btn-success:hover:not(:disabled){background:#059669;}
+    .btn:disabled{opacity:.45;cursor:not-allowed;}
+    .btn-icon{background:none;border:none;cursor:pointer;padding:.25rem;border-radius:4px;display:inline-flex;align-items:center;color:var(--text-muted);transition:color .15s,background .15s;}
+    .btn-icon:hover{color:var(--text);background:var(--surface-2);}
+
+    /* ── ALERTS ──────────────────────────────────────────────────────────── */
+    .alert{display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 1rem;border-radius:6px;font-size:.875rem;}
+    .alert-error{background:var(--danger-light);color:#991b1b;border:1px solid #fca5a5;}
+    .alert-success{background:var(--success-light);color:#166534;border:1px solid #bbf7d0;}
+    .alert-info{background:var(--primary-light);color:#1e40af;border:1px solid #bfdbfe;}
+    .alert-warning{background:var(--warning-light);color:#78350f;border:1px solid #fde68a;}
+    .alert button{background:none;border:none;cursor:pointer;font-size:1.1rem;margin-left:auto;opacity:.55;flex-shrink:0;}
+
+    /* ── FORMS ───────────────────────────────────────────────────────────── */
+    .field{display:flex;flex-direction:column;gap:.3rem;}
+    .field label{font-size:.8rem;font-weight:700;color:var(--text-2);}
+    .field input,.field select,.field textarea{padding:.45rem .75rem;border:1px solid var(--border-strong);border-radius:6px;font-size:.875rem;color:var(--text);background:var(--surface);transition:border-color .15s,box-shadow .15s;width:100%;font-family:inherit;}
+    .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(59,130,246,.15);}
+    .field textarea{font-family:'SF Mono','Cascadia Code','Monaco',monospace;font-size:.8rem;resize:vertical;}
+    .field .hint{font-size:.75rem;color:var(--text-muted);}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.875rem;}
+    .form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.875rem;}
+
+    /* ── SPINNER ─────────────────────────────────────────────────────────── */
+    .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+    .spinner.dark{border-color:var(--border-strong);border-top-color:var(--primary);}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    /* ── BADGES ──────────────────────────────────────────────────────────── */
+    .badge{display:inline-flex;align-items:center;gap:.25rem;padding:.15rem .5rem;border-radius:4px;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.3px;}
+    .badge-active{background:rgba(16,185,129,.12);color:var(--success);}
+    .badge-disabled{background:rgba(100,116,139,.12);color:var(--text-muted);}
+    .badge-locked{background:rgba(239,68,68,.12);color:var(--danger);}
+    .badge-pending{background:rgba(245,158,11,.12);color:var(--warning);}
+    .badge-ldap{background:rgba(99,102,241,.12);color:#6366f1;}
+    .badge-native{background:rgba(59,130,246,.12);color:var(--primary);}
+    .badge-role{background:rgba(168,85,247,.1);color:#a855f7;padding:.1rem .4rem;border-radius:3px;font-size:.72rem;font-weight:600;}
+
+    /* ── TABLES ──────────────────────────────────────────────────────────── */
+    table{width:100%;border-collapse:collapse;}
+    th{background:var(--surface-2);padding:.6rem .875rem;text-align:left;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-muted);border-bottom:2px solid var(--border-strong);white-space:nowrap;}
+    th.sortable{cursor:pointer;user-select:none;}
+    th.sortable:hover{color:var(--text);background:var(--border);}
+    th .sort-icon{margin-left:.25rem;opacity:.4;font-size:.7rem;}
+    th.sort-asc .sort-icon,th.sort-desc .sort-icon{opacity:1;color:var(--primary);}
+    td{padding:.6rem .875rem;border-bottom:1px solid var(--border);font-size:.875rem;vertical-align:middle;}
+    tr:hover td{background:var(--surface-2);}
+    tr.selected td{background:var(--primary-light);}
+    .avatar{width:32px;height:32px;border-radius:50%;background:var(--primary-light);color:var(--primary-dark);display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0;}
+
+    /* ── TOOLBAR ─────────────────────────────────────────────────────────── */
+    .toolbar{display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;flex-wrap:wrap;}
+    .toolbar-left{display:flex;gap:.5rem;align-items:center;flex:1;flex-wrap:wrap;}
+    .toolbar-right{display:flex;gap:.5rem;align-items:center;flex-shrink:0;}
+    .toolbar input[type=text]{flex:1;min-width:200px;padding:.4rem .75rem;border:1px solid var(--border-strong);border-radius:6px;font-size:.875rem;font-family:inherit;}
+    .toolbar input[type=text]:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(59,130,246,.15);}
+    .toolbar select{padding:.4rem .7rem;border:1px solid var(--border-strong);border-radius:6px;font-size:.8rem;font-family:inherit;background:var(--surface);color:var(--text);}
+
+    /* ── BULK ACTION BAR ─────────────────────────────────────────────────── */
+    .bulk-bar{display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem;background:var(--primary-light);border:1px solid #bfdbfe;border-radius:6px;margin-bottom:.75rem;font-size:.875rem;}
+    .bulk-bar strong{color:var(--primary-dark);}
+
+    /* ── PAGINATION ──────────────────────────────────────────────────────── */
+    .pagination{display:flex;align-items:center;gap:.5rem;margin-top:1rem;justify-content:space-between;flex-wrap:wrap;}
+    .pagination-info{font-size:.8rem;color:var(--text-muted);}
+    .pagination-controls{display:flex;gap:.25rem;align-items:center;}
+    .page-btn{padding:.3rem .65rem;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text-2);font-size:.8rem;cursor:pointer;transition:all .15s;}
+    .page-btn:hover:not(:disabled){background:var(--surface-2);border-color:var(--primary);}
+    .page-btn.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+    .page-btn:disabled{opacity:.35;cursor:not-allowed;}
+
+    /* ── USER DRAWER ─────────────────────────────────────────────────────── */
+    .drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;display:flex;justify-content:flex-end;}
+    .drawer{width:min(640px,100vw);height:100vh;background:var(--surface);display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,.15);overflow:hidden;}
+    .drawer-header{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;flex-shrink:0;background:var(--surface);}
+    .drawer-body{flex:1;overflow-y:auto;padding:1.25rem 1.5rem;display:flex;flex-direction:column;gap:1.25rem;}
+    .drawer-footer{padding:1rem 1.5rem;border-top:1px solid var(--border);display:flex;gap:.5rem;flex-wrap:wrap;flex-shrink:0;}
+    .drawer-section{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+    .drawer-section-title{padding:.6rem 1rem;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-muted);background:var(--surface-2);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+    .drawer-section-body{padding:.75rem 1rem;}
+    .detail-row{display:flex;justify-content:space-between;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.875rem;}
+    .detail-row:last-child{border-bottom:none;}
+    .detail-label{font-weight:600;color:var(--text-muted);font-size:.8rem;min-width:130px;}
+    .detail-value{color:var(--text-2);word-break:break-all;text-align:right;}
+
+    /* ── MODALS ──────────────────────────────────────────────────────────── */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:400;display:flex;align-items:center;justify-content:center;padding:1rem;}
+    .modal{background:var(--surface);border-radius:var(--radius);box-shadow:0 8px 32px rgba(0,0,0,.2);width:min(520px,100%);padding:1.5rem;display:flex;flex-direction:column;gap:1rem;max-height:90vh;overflow-y:auto;}
+    .modal-lg{width:min(720px,100%);}
+    .modal-title{font-size:1.0625rem;font-weight:700;display:flex;align-items:center;gap:.5rem;}
+    .modal-title svg{color:var(--primary);}
+    .modal-footer{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap;padding-top:.25rem;border-top:1px solid var(--border);margin-top:.25rem;}
+    .modal-desc{font-size:.875rem;color:var(--text-2);line-height:1.6;}
+
+    /* ── IMPORT/EXPORT PANEL ─────────────────────────────────────────────── */
+    .io-panel{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden;}
+    .io-tabs{display:flex;border-bottom:1px solid var(--border);}
+    .io-tab{padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;color:var(--text-muted);cursor:pointer;border:none;background:none;border-bottom:3px solid transparent;margin-bottom:-1px;transition:color .15s,border-color .15s;}
+    .io-tab:hover{color:var(--text);}
+    .io-tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+    .io-body{padding:1.5rem;}
+    .io-format-note{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:.75rem 1rem;font-size:.82rem;color:var(--text-2);margin-bottom:1rem;line-height:1.65;}
+    .io-format-note code{background:#e2e8f0;color:var(--text);padding:.1rem .35rem;border-radius:3px;font-family:'SF Mono','Cascadia Code','Monaco',monospace;font-size:.78rem;}
+
+    /* Import results summary */
+    .import-results{border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-top:.875rem;}
+    .import-results-header{padding:.6rem 1rem;background:var(--surface-2);font-size:.8rem;font-weight:700;border-bottom:1px solid var(--border);}
+    .import-stat{display:flex;justify-content:space-between;padding:.4rem 1rem;border-bottom:1px solid var(--border);font-size:.85rem;}
+    .import-stat:last-child{border-bottom:none;}
+    .import-errors{padding:.75rem 1rem;background:var(--danger-light);border-top:1px solid #fca5a5;}
+    .import-error-item{font-size:.8rem;color:#991b1b;padding:.2rem 0;display:flex;gap:.5rem;}
+    .import-error-user{font-weight:700;flex-shrink:0;}
+
+    /* ── NO SESSION ──────────────────────────────────────────────────────── */
+    .no-session{padding:3rem 2rem;text-align:center;color:var(--text-muted);}
+    .no-session svg{color:var(--text-faint);margin-bottom:1rem;}
+    .no-session h2{color:var(--text);margin-bottom:.5rem;}
+    .no-session a{color:var(--primary);text-decoration:none;font-weight:600;}
+    .no-session a:hover{text-decoration:underline;}
+
+    /* ── COLLAPSIBLE ─────────────────────────────────────────────────────── */
+    .collapsible-body{padding:1rem;border:1px solid var(--border);border-radius:6px;margin-bottom:1rem;}
+
+    [x-cloak]{display:none !important;}
+    @media(max-width:700px){
+      nav{padding:0 1rem;}
+      .main{padding:1rem;}
+      .form-grid,.form-grid-3{grid-template-columns:1fr;}
+      .drawer{width:100vw;}
+      .toolbar{flex-direction:column;align-items:stretch;}
+      .toolbar-right{justify-content:flex-end;}
+    }
+  </style>
+</head>
+<body>
+<div x-data="usersApp()" x-init="init()" x-cloak>
+
+<!-- ── TOP NAV ────────────────────────────────────────────────────────── -->
+<nav>
+  <span class="nav-brand">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    Keycloak POC
+  </span>
+  <div class="nav-sep"></div>
+  <div class="nav-links">
+    <a href="http://localhost:3001"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>App1 OIDC</a>
+    <a href="http://localhost:3002"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>App2 PKCE</a>
+    <a href="http://localhost:3003"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>App3 SAML</a>
+    <a href="http://localhost:3004" class="active"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>App4 Admin API</a>
+    <a href="http://localhost:3005"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>App5 Groups</a>
+  </div>
+  <div class="nav-right">
+    <div class="auth-chip" :class="sessionId ? 'on' : 'off'">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+      <span x-show="sessionId" x-text="tokenInfo?.username"></span>
+      <span x-show="!sessionId">No session</span>
+    </div>
+    <button class="btn-reset" @click="resetSession()">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+      Reset
+    </button>
+  </div>
+</nav>
+
+<!-- ── INNER NAV ───────────────────────────────────────────────────────── -->
+<div class="inner-nav">
+  <div class="inner-nav-links">
+    <a href="/">📊 Dashboard</a>
+    <a href="/users.html" class="active">👥 Users</a>
+    <a href="/groups.html">🏢 Groups</a>
+    <a href="/roles.html">🔐 Roles</a>
+    <a href="/analytics.html">📈 Analytics</a>
+    <a href="/explorer.html">⚡ API Explorer</a>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ── ALERTS ─────────────────────────────────────────────────────────── -->
+<div x-show="errorMessage" class="alert alert-error" style="display:none">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+  <span x-text="errorMessage"></span>
+  <button @click="errorMessage = ''">&#x2715;</button>
+</div>
+<div x-show="successMessage" class="alert alert-success" style="display:none">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22,4 12,14.01 9,11.01"/></svg>
+  <span x-text="successMessage"></span>
+</div>
+
+<!-- ── NO SESSION ──────────────────────────────────────────────────────── -->
+<template x-if="!sessionId">
+  <div class="card">
+    <div class="no-session">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <h2>Authentication required</h2>
+      <p style="margin-bottom:1rem">Please log in to access User Management.</p>
+      <a href="/">← Go to Dashboard &amp; Login</a>
+    </div>
+  </div>
+</template>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     MAIN CONTENT (requires session)
+══════════════════════════════════════════════════════════════════════ -->
+<template x-if="sessionId">
+<div style="display:contents">
+
+<!-- ── USERS TABLE CARD ────────────────────────────────────────────────── -->
+<div class="card" style="padding:0;overflow:hidden;">
+
+  <!-- Card header -->
+  <div style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;">
+    <div style="display:flex;align-items:center;gap:.5rem;">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary)"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span style="font-size:.9375rem;font-weight:700;">User Management</span>
+      <span style="font-size:.78rem;font-weight:400;color:var(--text-muted)">realm: enterprise-demo</span>
+    </div>
+    <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+      <button class="btn btn-secondary btn-sm" @click="showIOPanel=!showIOPanel">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Import / Export
+      </button>
+      <button class="btn btn-primary btn-sm" @click="loadUsers()" :disabled="usersLoading">
+        <span class="spinner" x-show="usersLoading"></span>
+        <svg x-show="!usersLoading" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23,4 23,10 17,10"/><polyline points="1,20 1,14 7,14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <span x-text="usersLoading ? 'Loading…' : 'Refresh'"></span>
+      </button>
+      <button class="btn btn-success btn-sm" @click="createUserOpen=!createUserOpen">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Create User
+      </button>
+    </div>
+  </div>
+
+  <!-- Create user panel -->
+  <div x-show="createUserOpen" style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);background:var(--surface-2);">
+    <div style="font-size:.875rem;font-weight:700;margin-bottom:.875rem;color:var(--text);">New User</div>
+    <div class="form-grid">
+      <div class="field"><label>Username <span style="color:var(--danger)">*</span></label><input type="text" x-model="newUser.username" placeholder="jane.doe" @keydown.enter="createUser()"></div>
+      <div class="field"><label>Email</label><input type="email" x-model="newUser.email" placeholder="jane@example.com"></div>
+      <div class="field"><label>First Name</label><input type="text" x-model="newUser.firstName" placeholder="Jane"></div>
+      <div class="field"><label>Last Name</label><input type="text" x-model="newUser.lastName" placeholder="Doe"></div>
+    </div>
+    <div class="field" style="margin-top:.75rem;max-width:360px;">
+      <label>Initial Password</label>
+      <input type="password" x-model="newUser.password" placeholder="Set initial password (optional)">
+      <span class="hint">Leave blank to require user to set their own password via a required action.</span>
+    </div>
+    <div style="margin-top:.875rem;display:flex;gap:.5rem;">
+      <button class="btn btn-success btn-sm" @click="createUser()" :disabled="createUserLoading || !newUser.username">
+        <span class="spinner" x-show="createUserLoading"></span>
+        <span x-text="createUserLoading ? 'Creating…' : 'Create User'"></span>
+      </button>
+      <button class="btn btn-secondary btn-sm" @click="createUserOpen=false;newUser={username:'',email:'',firstName:'',lastName:'',password:''}">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Toolbar: search, filter, bulk actions -->
+  <div style="padding:1rem 1.5rem;border-bottom:1px solid var(--border);">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <!-- Search -->
+        <input type="text" x-model="userSearch" placeholder="🔍  Search by name, email, username…" @input.debounce.350ms="loadUsers()" style="min-width:240px;">
+        <!-- Status filter -->
+        <select x-model="userStatusFilter" @change="applyUserFilters()" style="padding:.4rem .7rem;border:1px solid var(--border-strong);border-radius:6px;font-size:.8rem;font-family:inherit;background:var(--surface);color:var(--text);">
+          <option value="">All Statuses</option>
+          <option value="active">✅ Active</option>
+          <option value="disabled">⛔ Disabled</option>
+          <option value="locked">🔒 Brute-force Locked</option>
+          <option value="pending">⏳ Pending Actions</option>
+          <option value="never">👻 Never Logged In</option>
+        </select>
+        <!-- Count -->
+        <span style="font-size:.8rem;color:var(--text-muted);white-space:nowrap;" x-text="filteredUsers.length + ' of ' + users.length + ' users'"></span>
+      </div>
+      <div class="toolbar-right">
+        <!-- Page size -->
+        <select x-model="pageSize" @change="currentPage=1" style="padding:.4rem .65rem;border:1px solid var(--border-strong);border-radius:6px;font-size:.8rem;font-family:inherit;background:var(--surface);color:var(--text);">
+          <option value="10">10 / page</option>
+          <option value="25">25 / page</option>
+          <option value="50">50 / page</option>
+          <option value="100">100 / page</option>
+        </select>
+        <!-- Select all on page -->
+        <button class="btn btn-secondary btn-xs" @click="toggleSelectAll()" x-text="selectedIds.size === pagedUsers.length && pagedUsers.length > 0 ? 'Deselect all' : 'Select page'"></button>
+      </div>
+    </div>
+
+    <!-- Bulk action bar -->
+    <div class="bulk-bar" x-show="selectedIds.size > 0" style="display:none">
+      <strong x-text="selectedIds.size + ' selected'"></strong>
+      <button class="btn btn-warning btn-sm" @click="bulkDisable()">⛔ Disable</button>
+      <button class="btn btn-success btn-sm" @click="bulkEnable()">✅ Enable</button>
+      <button class="btn btn-danger btn-sm" @click="bulkDelete()">🗑 Delete</button>
+      <button class="btn btn-secondary btn-sm" @click="selectedIds=new Set()">Clear</button>
+    </div>
+  </div>
+
+  <!-- Users table -->
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px;padding:.6rem .875rem;">
+            <input type="checkbox" :checked="selectedIds.size === pagedUsers.length && pagedUsers.length > 0" @change="toggleSelectAll()" style="cursor:pointer;">
+          </th>
+          <th style="width:44px;"></th>
+          <th class="sortable" :class="sortCol==='username'?'sort-'+(sortDir===1?'asc':'desc'):''" @click="setSort('username')">
+            Username <span class="sort-icon" x-text="sortCol==='username'?(sortDir===1?'▲':'▼'):'⇅'"></span>
+          </th>
+          <th class="sortable" :class="sortCol==='fullName'?'sort-'+(sortDir===1?'asc':'desc'):''" @click="setSort('fullName')">
+            Full Name <span class="sort-icon" x-text="sortCol==='fullName'?(sortDir===1?'▲':'▼'):'⇅'"></span>
+          </th>
+          <th class="sortable" :class="sortCol==='email'?'sort-'+(sortDir===1?'asc':'desc'):''" @click="setSort('email')">
+            Email <span class="sort-icon" x-text="sortCol==='email'?(sortDir===1?'▲':'▼'):'⇅'"></span>
+          </th>
+          <th>Status</th>
+          <th>Source</th>
+          <th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-for="u in pagedUsers" :key="u.id">
+          <tr style="cursor:pointer;" :class="selectedIds.has(u.id) ? 'selected' : ''" @click="openUserDrawer(u)">
+            <td @click.stop style="padding:.6rem .875rem;">
+              <input type="checkbox" :checked="selectedIds.has(u.id)" @change="toggleSelect(u.id)" style="cursor:pointer;">
+            </td>
+            <td>
+              <div class="avatar" x-text="userInitials(u)"></div>
+            </td>
+            <td><strong x-text="u.username"></strong></td>
+            <td x-text="[u.firstName,u.lastName].filter(Boolean).join(' ') || '—'"></td>
+            <td x-text="u.email||'—'"></td>
+            <td>
+              <span class="badge" :class="userStatusBadgeClass(u)" x-text="userStatusLabel(u)"></span>
+            </td>
+            <td>
+              <span class="badge" :class="u.federationLink ? 'badge-ldap' : 'badge-native'" x-text="u.federationLink ? 'LDAP' : 'Native'"></span>
+            </td>
+            <td @click.stop style="text-align:right;">
+              <div style="display:flex;gap:.25rem;justify-content:flex-end;">
+                <button class="btn btn-secondary btn-xs" @click="openUserDrawer(u)">Details</button>
+                <button class="btn btn-danger btn-xs" @click="deleteUser(u.id, u.username)">Delete</button>
+              </div>
+            </td>
+          </tr>
+        </template>
+        <tr x-show="pagedUsers.length===0 && !usersLoading">
+          <td colspan="8" style="text-align:center;color:var(--text-muted);padding:2.5rem;">
+            <span x-text="users.length===0 ? 'No users loaded — click Refresh.' : 'No users match the current filters.'"></span>
+          </td>
+        </tr>
+        <tr x-show="usersLoading">
+          <td colspan="8" style="text-align:center;padding:2rem;">
+            <span class="spinner dark" style="margin:0 auto;display:block;"></span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div style="padding:.875rem 1.5rem;border-top:1px solid var(--border);">
+    <div class="pagination">
+      <span class="pagination-info" x-text="paginationInfo"></span>
+      <div class="pagination-controls">
+        <button class="page-btn" @click="currentPage=1" :disabled="currentPage===1">«</button>
+        <button class="page-btn" @click="currentPage--" :disabled="currentPage===1">‹</button>
+        <template x-for="p in visiblePages" :key="p">
+          <button class="page-btn" :class="p===currentPage?'active':''" @click="currentPage=p" x-text="p"></button>
+        </template>
+        <button class="page-btn" @click="currentPage++" :disabled="currentPage===totalPages">›</button>
+        <button class="page-btn" @click="currentPage=totalPages" :disabled="currentPage===totalPages">»</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── IMPORT / EXPORT PANEL ───────────────────────────────────────────── -->
+<div x-show="showIOPanel" class="io-panel" style="display:none;">
+  <div class="io-tabs">
+    <button class="io-tab" :class="ioTab==='export'?'active':''" @click="ioTab='export'">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:.3rem"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export Users
+    </button>
+    <button class="io-tab" :class="ioTab==='import'?'active':''" @click="ioTab='import'">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:.3rem"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Import Users
+    </button>
+  </div>
+
+  <!-- ── EXPORT TAB ── -->
+  <div class="io-body" x-show="ioTab==='export'">
+    <div class="io-format-note">
+      <strong style="display:block;margin-bottom:.3rem;font-size:.85rem;">📦 Export Format</strong>
+      Downloads a <code>.json</code> file containing all users in the <code>enterprise-demo</code> realm.
+      Each entry includes: <code>username</code>, <code>email</code>, <code>firstName</code>, <code>lastName</code>,
+      <code>enabled</code>, <code>emailVerified</code>, <code>groups</code> (paths), <code>attributes</code>.<br>
+      <strong>Passwords are not included</strong> — Keycloak stores only hashed credentials and never returns them via the API.
+      You can add a <code>password</code> field manually to the JSON before re-importing.
+    </div>
+    <button class="btn btn-primary" @click="exportUsers()" :disabled="exportLoading">
+      <span class="spinner" x-show="exportLoading"></span>
+      <svg x-show="!exportLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span x-text="exportLoading ? 'Exporting…' : 'Download users.json'"></span>
+    </button>
+  </div>
+
+  <!-- ── IMPORT TAB ── -->
+  <div class="io-body" x-show="ioTab==='import'">
+    <div class="io-format-note">
+      <strong style="display:block;margin-bottom:.35rem;font-size:.85rem;">📋 Import Format — JSON array</strong>
+      Paste a JSON array below. Each object supports these fields:<br>
+      <code>username</code> (required), <code>email</code>, <code>firstName</code>, <code>lastName</code>,
+      <code>enabled</code> (true/false), <code>emailVerified</code> (true/false),
+      <code>password</code> (plain-text, set immediately — no temp flag),
+      <code>groups</code> (array of group paths, e.g. <code>["/admins", "/engineering/backend"]</code>),
+      <code>attributes</code> (object).<br>
+      <strong>Example:</strong>
+      <pre style="background:var(--code-bg);color:var(--code-text);padding:.6rem .875rem;border-radius:5px;font-size:.75rem;margin-top:.5rem;overflow-x:auto;">[
+  {
+    "username": "jane.doe",
+    "email": "jane@example.com",
+    "firstName": "Jane",
+    "lastName": "Doe",
+    "password": "SecurePass1!",
+    "enabled": true,
+    "emailVerified": true,
+    "groups": ["/engineering/backend"]
+  }
+]</pre>
+    </div>
+
+    <!-- File upload -->
+    <div style="margin-bottom:.875rem;">
+      <label style="font-size:.8rem;font-weight:700;color:var(--text-2);display:block;margin-bottom:.35rem;">Upload JSON file</label>
+      <input type="file" accept=".json,application/json" @change="handleImportFile($event)"
+        style="font-size:.85rem;padding:.4rem;border:1px solid var(--border-strong);border-radius:6px;width:100%;background:var(--surface);">
+      <span style="font-size:.75rem;color:var(--text-muted)">or paste JSON directly below ↓</span>
+    </div>
+
+    <div class="field" style="margin-bottom:.875rem;">
+      <label>JSON Payload</label>
+      <textarea x-model="importJson" rows="10" placeholder='[{"username":"alice","email":"alice@example.com","password":"Demo1234!","groups":["/admins"]}]' style="min-height:180px;font-size:.78rem;"></textarea>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.875rem;">
+      <label style="display:flex;align-items:center;gap:.4rem;font-size:.875rem;cursor:pointer;user-select:none;">
+        <input type="checkbox" x-model="importOverwrite" style="width:auto;">
+        <span>Overwrite existing users (update if username already exists)</span>
+      </label>
+    </div>
+
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+      <button class="btn btn-primary" @click="importUsers()" :disabled="importLoading || !importJson.trim()">
+        <span class="spinner" x-show="importLoading"></span>
+        <svg x-show="!importLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span x-text="importLoading ? 'Importing…' : 'Run Import'"></span>
+      </button>
+      <button class="btn btn-secondary" @click="importJson='';importResults=null;">Clear</button>
+    </div>
+
+    <!-- Import results -->
+    <template x-if="importResults">
+      <div class="import-results" style="margin-top:1rem;">
+        <div class="import-results-header">Import Results</div>
+        <div class="import-stat"><span>Total processed</span><strong x-text="importResults.total"></strong></div>
+        <div class="import-stat"><span>✅ Created</span><strong style="color:var(--success)" x-text="importResults.created"></strong></div>
+        <div class="import-stat" x-show="importResults.updated > 0"><span>✏️ Updated (overwrite)</span><strong style="color:var(--primary)" x-text="importResults.updated"></strong></div>
+        <div class="import-stat" x-show="importResults.skipped > 0"><span>⏭ Skipped (already exists)</span><strong style="color:var(--text-muted)" x-text="importResults.skipped"></strong></div>
+        <div class="import-stat" x-show="importResults.errors.length > 0"><span>❌ Errors</span><strong style="color:var(--danger)" x-text="importResults.errors.length"></strong></div>
+        <template x-if="importResults.errors.length > 0">
+          <div class="import-errors">
+            <div style="font-size:.8rem;font-weight:700;color:#991b1b;margin-bottom:.4rem;">Error details</div>
+            <template x-for="e in importResults.errors" :key="e.username">
+              <div class="import-error-item">
+                <span class="import-error-user" x-text="e.username"></span>
+                <span x-text="e.error"></span>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</div>
+
+</div><!-- /template x-if="sessionId" -->
+</template>
+
+</div><!-- /.main -->
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     USER DETAIL DRAWER
+══════════════════════════════════════════════════════════════════════ -->
+<template x-if="drawerUser">
+  <div class="drawer-overlay" @click.self="closeDrawer()">
+    <div class="drawer">
+      <div class="drawer-header">
+        <div class="avatar" style="width:42px;height:42px;font-size:.9rem;flex-shrink:0;" x-text="userInitials(drawerUser)"></div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
+               x-text="[drawerUser.firstName,drawerUser.lastName].filter(Boolean).join(' ') || drawerUser.username"></div>
+          <div style="font-size:.8rem;color:var(--text-muted)" x-text="drawerUser.email||''"></div>
+          <div style="display:flex;gap:.35rem;align-items:center;margin-top:.2rem;flex-wrap:wrap;">
+            <span class="badge" :class="userStatusBadgeClass(drawerUser)" x-text="userStatusLabel(drawerUser)"></span>
+            <span class="badge" :class="drawerUser.federationLink ? 'badge-ldap' : 'badge-native'" x-text="drawerUser.federationLink ? 'LDAP' : 'Native'"></span>
+          </div>
+        </div>
+        <button class="btn-icon" @click="closeDrawer()" title="Close" style="flex-shrink:0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+
+        <!-- Identity -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">Identity</div>
+          <div class="drawer-section-body">
+            <div class="detail-row"><span class="detail-label">Username</span><span class="detail-value" x-text="drawerUser.username"></span></div>
+            <div class="detail-row">
+              <span class="detail-label">Email</span>
+              <span class="detail-value">
+                <span x-text="drawerUser.email||'—'"></span>
+                <span x-show="drawerUser.emailVerified" style="color:var(--success);font-size:.73rem;margin-left:.3rem">✓ verified</span>
+                <span x-show="!drawerUser.emailVerified && drawerUser.email" style="color:var(--warning);font-size:.73rem;margin-left:.3rem">⚠ unverified</span>
+              </span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">First Name</span>
+              <span class="detail-value"
+                x-text="drawerUser.federationLink ? '(LDAP — read-only)' : (drawerUser.firstName||'—')"
+                :style="drawerUser.federationLink?{color:'var(--text-faint)',fontStyle:'italic'}:{}"></span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Last Name</span>
+              <span class="detail-value"
+                x-text="drawerUser.federationLink ? '(LDAP — read-only)' : (drawerUser.lastName||'—')"
+                :style="drawerUser.federationLink?{color:'var(--text-faint)',fontStyle:'italic'}:{}"></span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">User ID</span>
+              <span class="detail-value" style="font-family:'SF Mono','Cascadia Code','Monaco',monospace;font-size:.73rem;" x-text="drawerUser.id"></span>
+            </div>
+            <div class="detail-row" x-show="drawerUser.createdTimestamp">
+              <span class="detail-label">Created</span>
+              <span class="detail-value" x-text="formatDate(drawerUser.createdTimestamp)"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status & Access -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">Status &amp; Access</div>
+          <div class="drawer-section-body">
+            <div class="detail-row">
+              <span class="detail-label">Account enabled</span>
+              <div style="display:flex;align-items:center;gap:.5rem;">
+                <span class="badge" :class="drawerUser.enabled?'badge-active':'badge-disabled'" x-text="drawerUser.enabled?'Enabled':'Disabled'"></span>
+                <button class="btn btn-sm" :class="drawerUser.enabled?'btn-warning':'btn-success'" @click="toggleUserEnabled(drawerUser)">
+                  <span x-text="drawerUser.enabled?'Disable':'Enable'"></span>
+                </button>
+              </div>
+            </div>
+            <div class="detail-row" x-show="drawerUser.bruteForced">
+              <span class="detail-label">Brute-Force Lock</span>
+              <div style="display:flex;align-items:center;gap:.5rem;">
+                <span class="badge badge-locked">Locked</span>
+                <button class="btn btn-success btn-sm" @click="unlockUser(drawerUser)">Unlock</button>
+              </div>
+            </div>
+            <div class="detail-row" x-show="drawerUser.requiredActions && drawerUser.requiredActions.length > 0">
+              <span class="detail-label">Required Actions</span>
+              <span class="detail-value" style="display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end;">
+                <template x-for="action in (drawerUser.requiredActions||[])" :key="action">
+                  <span style="background:var(--warning-light);color:#78350f;padding:.1rem .4rem;border-radius:4px;font-size:.73rem;font-weight:600;" x-text="action.replace(/_/g,' ')"></span>
+                </template>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Groups -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">
+            <span>Groups</span>
+            <button class="btn btn-secondary btn-xs" @click="loadDrawerGroups()">Refresh</button>
+          </div>
+          <div class="drawer-section-body">
+            <div x-show="drawerGroups === null" style="color:var(--text-muted);font-size:.85rem;">Loading…</div>
+            <div x-show="drawerGroups && drawerGroups.length === 0" style="color:var(--text-muted);font-size:.85rem;">Not a member of any groups</div>
+            <template x-for="g in (drawerGroups||[])" :key="g.id">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:.3rem 0;border-bottom:1px solid var(--border);">
+                <span style="font-size:.85rem;font-family:'SF Mono','Cascadia Code','Monaco',monospace;color:var(--primary-dark);" x-text="g.path"></span>
+                <button class="btn btn-danger btn-xs" @click="removeUserFromGroupViaDrawer(drawerUser, g)">Remove</button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Roles -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">Realm Roles</div>
+          <div class="drawer-section-body">
+            <div x-show="drawerRoles === null" style="color:var(--text-muted);font-size:.85rem;">Loading…</div>
+            <div x-show="drawerRoles && drawerRoles.length === 0" style="color:var(--text-muted);font-size:.85rem;">No realm roles assigned</div>
+            <div style="display:flex;flex-wrap:wrap;gap:.3rem;">
+              <template x-for="r in (drawerRoles||[])" :key="r.name">
+                <span class="badge badge-role" x-text="r.name"></span>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Sessions -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">
+            <span>Active Sessions</span>
+            <div style="display:flex;gap:.35rem;">
+              <button class="btn btn-secondary btn-xs" @click="loadDrawerSessions()">Refresh</button>
+              <button class="btn btn-danger btn-xs" x-show="drawerSessions && drawerSessions.length > 0" @click="killAllSessions(drawerUser)">Kill All</button>
+            </div>
+          </div>
+          <div class="drawer-section-body">
+            <div x-show="drawerSessions === null" style="color:var(--text-muted);font-size:.85rem;">Loading…</div>
+            <div x-show="drawerSessions && drawerSessions.length === 0" style="color:var(--text-muted);font-size:.85rem;">No active sessions</div>
+            <template x-for="s in (drawerSessions||[])" :key="s.id">
+              <div style="padding:.5rem 0;border-bottom:1px solid var(--border);font-size:.82rem;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                  <div>
+                    <div><strong x-text="s.clientId||'unknown client'"></strong></div>
+                    <div style="color:var(--text-muted);" x-text="'IP: '+(s.ipAddress||'—')"></div>
+                    <div style="color:var(--text-muted);" x-text="'Started: '+formatDate(s.start)"></div>
+                    <div style="color:var(--text-muted);" x-text="'Last access: '+formatDate(s.lastAccess)"></div>
+                  </div>
+                  <button class="btn btn-danger btn-xs" @click="killSession(drawerUser, s.id)">Kill</button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+      </div><!-- /drawer-body -->
+
+      <!-- Drawer footer actions -->
+      <div class="drawer-footer">
+        <template x-if="!drawerUser.federationLink">
+          <button class="btn btn-secondary btn-sm" @click="openResetPasswordModal()">🔑 Reset Password</button>
+        </template>
+        <template x-if="drawerUser.federationLink">
+          <button class="btn btn-secondary btn-sm" disabled title="Managed by LDAP/AD — contact IT admin">🔑 Reset Password (LDAP)</button>
+        </template>
+        <button class="btn btn-secondary btn-sm"
+          x-show="drawerUser.email && !drawerUser.emailVerified"
+          @click="sendVerifyEmail(drawerUser)">📧 Verify Email</button>
+        <button class="btn btn-warning btn-sm" @click="killAllSessions(drawerUser)">🚪 Force Logout</button>
+        <button class="btn btn-danger btn-sm" @click="deleteUser(drawerUser.id, drawerUser.username);closeDrawer()">🗑 Delete</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- RESET PASSWORD MODAL -->
+<template x-if="showResetPasswordModal">
+  <div class="modal-overlay" @click.self="showResetPasswordModal=false">
+    <div class="modal">
+      <div class="modal-title">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Reset Password — <span x-text="drawerUser?.username"></span>
+      </div>
+      <div class="field">
+        <label>New Password</label>
+        <input type="password" x-model="resetPasswordValue" placeholder="Enter new password" @keydown.enter="submitResetPassword()">
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;">
+        <input type="checkbox" id="resetTempPwd" x-model="resetPasswordTemporary" style="width:auto;">
+        <label for="resetTempPwd" style="font-size:.875rem;font-weight:500;cursor:pointer;">Temporary — user must change on next login</label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" @click="showResetPasswordModal=false">Cancel</button>
+        <button class="btn btn-primary btn-sm" @click="submitResetPassword()" :disabled="!resetPasswordValue">Set Password</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- CONFIRM MODAL -->
+<template x-if="confirmModal.show">
+  <div class="modal-overlay" @click.self="confirmModal.show=false">
+    <div class="modal">
+      <div class="modal-title" x-text="confirmModal.title"></div>
+      <p class="modal-desc" x-text="confirmModal.message"></p>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" @click="confirmModal.show=false">Cancel</button>
+        <button class="btn btn-danger btn-sm" @click="confirmModal.onConfirm(); confirmModal.show=false" x-text="confirmModal.confirmLabel||'Confirm'"></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+</div><!-- /x-data -->
+<script>
+function usersApp() {
+  return {
+    // ── Auth ─────────────────────────────────────────────────────────────────
+    sessionId: null,
+    tokenInfo: null,
+    _countdownTimer: null,
+
+    // ── Users ─────────────────────────────────────────────────────────────────
+    users: [],
+    usersLoading: false,
+    userSearch: '',
+    userStatusFilter: '',
+    createUserOpen: false,
+    createUserLoading: false,
+    newUser: { username:'', email:'', firstName:'', lastName:'', password:'' },
+
+    // ── Selection ────────────────────────────────────────────────────────────
+    selectedIds: new Set(),
+
+    // ── Sorting ──────────────────────────────────────────────────────────────
+    sortCol: 'username',
+    sortDir: 1, // 1 = asc, -1 = desc
+
+    // ── Pagination ────────────────────────────────────────────────────────────
+    currentPage: 1,
+    pageSize: 25,
+
+    // ── Import / Export ───────────────────────────────────────────────────────
+    showIOPanel: false,
+    ioTab: 'export',
+    exportLoading: false,
+    importJson: '',
+    importOverwrite: false,
+    importLoading: false,
+    importResults: null,
+
+    // ── Drawer ────────────────────────────────────────────────────────────────
+    drawerUser: null,
+    drawerGroups: null,
+    drawerRoles: null,
+    drawerSessions: null,
+
+    // ── Modals ────────────────────────────────────────────────────────────────
+    showResetPasswordModal: false,
+    resetPasswordValue: '',
+    resetPasswordTemporary: true,
+    confirmModal: { show: false, title: '', message: '', confirmLabel: 'Confirm', onConfirm: () => {} },
+
+    // ── Alerts ────────────────────────────────────────────────────────────────
+    errorMessage: '',
+    successMessage: '',
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // INIT
+    // ─────────────────────────────────────────────────────────────────────────
+    init() {
+      const saved = sessionStorage.getItem('app4_session');
+      if (saved) {
+        try {
+          const { sessionId, tokenInfo } = JSON.parse(saved);
+          this.sessionId = sessionId;
+          this.tokenInfo = tokenInfo;
+          this.startCountdown(new Date(tokenInfo.expiresAt));
+          this.loadUsers();
+        } catch { sessionStorage.removeItem('app4_session'); }
+      }
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SHARED HELPERS
+    // ─────────────────────────────────────────────────────────────────────────
+    authHeaders() {
+      return { 'X-Session-Id': this.sessionId, 'Content-Type': 'application/json' };
+    },
+
+    async apiFetch(path, options = {}) {
+      const resp = await fetch(path, { ...options, headers: { ...this.authHeaders(), ...(options.headers ?? {}) } });
+      if (resp.status === 401) {
+        this.sessionId = null;
+        this.tokenInfo = null;
+        sessionStorage.removeItem('app4_session');
+        throw new Error('Session expired — please log in again.');
+      }
+      return resp;
+    },
+
+    showError(msg)   { this.errorMessage = msg; this.successMessage = ''; },
+    showSuccess(msg) { this.successMessage = msg; this.errorMessage = ''; setTimeout(() => { this.successMessage = ''; }, 5000); },
+
+    startCountdown(expiresAt) {
+      clearInterval(this._countdownTimer);
+      this._countdownTimer = setInterval(() => {
+        const remaining = Math.max(0, Math.round((expiresAt - Date.now()) / 1000));
+        if (remaining === 0) {
+          clearInterval(this._countdownTimer);
+          this.sessionId = null;
+          this.tokenInfo = null;
+          sessionStorage.removeItem('app4_session');
+          this.showError('Session expired — please log in again.');
+        }
+      }, 1000);
+    },
+
+    resetSession() {
+      clearInterval(this._countdownTimer);
+      sessionStorage.clear();
+      window.location.reload();
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SORTING & PAGINATION COMPUTED
+    // ─────────────────────────────────────────────────────────────────────────
+    get filteredUsers() {
+      let list = this.users;
+      const filter = this.userStatusFilter;
+      if (filter) {
+        list = list.filter(u => {
+          if (filter === 'active')   return u.enabled && !u.bruteForced;
+          if (filter === 'disabled') return !u.enabled;
+          if (filter === 'locked')   return u.bruteForced;
+          if (filter === 'pending')  return u.requiredActions && u.requiredActions.length > 0;
+          if (filter === 'never')    return !u.notBefore || u.notBefore === 0;
+          return true;
+        });
+      }
+      // Sort
+      const col = this.sortCol;
+      const dir = this.sortDir;
+      list = [...list].sort((a, b) => {
+        let av = '', bv = '';
+        if (col === 'username') { av = a.username||''; bv = b.username||''; }
+        else if (col === 'fullName') { av = ((a.firstName||'')+(a.lastName||'')).toLowerCase(); bv = ((b.firstName||'')+(b.lastName||'')).toLowerCase(); }
+        else if (col === 'email') { av = a.email||''; bv = b.email||''; }
+        return av < bv ? -dir : av > bv ? dir : 0;
+      });
+      return list;
+    },
+
+    get totalPages() {
+      return Math.max(1, Math.ceil(this.filteredUsers.length / Number(this.pageSize)));
+    },
+
+    get pagedUsers() {
+      const ps = Number(this.pageSize);
+      const start = (this.currentPage - 1) * ps;
+      return this.filteredUsers.slice(start, start + ps);
+    },
+
+    get paginationInfo() {
+      const total = this.filteredUsers.length;
+      if (total === 0) return 'No users';
+      const ps = Number(this.pageSize);
+      const start = (this.currentPage - 1) * ps + 1;
+      const end = Math.min(this.currentPage * ps, total);
+      return `Showing ${start}–${end} of ${total} users`;
+    },
+
+    get visiblePages() {
+      const total = this.totalPages;
+      const cur = this.currentPage;
+      const pages = [];
+      for (let p = Math.max(1, cur-2); p <= Math.min(total, cur+2); p++) {
+        pages.push(p);
+      }
+      return pages;
+    },
+
+    setSort(col) {
+      if (this.sortCol === col) {
+        this.sortDir = -this.sortDir;
+      } else {
+        this.sortCol = col;
+        this.sortDir = 1;
+      }
+      this.currentPage = 1;
+    },
+
+    applyUserFilters() { this.currentPage = 1; },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SELECTION
+    // ─────────────────────────────────────────────────────────────────────────
+    toggleSelect(id) {
+      const s = new Set(this.selectedIds);
+      if (s.has(id)) s.delete(id); else s.add(id);
+      this.selectedIds = s;
+    },
+
+    toggleSelectAll() {
+      if (this.selectedIds.size === this.pagedUsers.length && this.pagedUsers.length > 0) {
+        this.selectedIds = new Set();
+      } else {
+        this.selectedIds = new Set(this.pagedUsers.map(u => u.id));
+      }
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // BULK ACTIONS
+    // ─────────────────────────────────────────────────────────────────────────
+    async bulkDisable() {
+      const count = this.selectedIds.size;
+      this.confirmModal = {
+        show: true,
+        title: `Disable ${count} users`,
+        message: `This will immediately block logins for all ${count} selected users.`,
+        confirmLabel: 'Disable All',
+        onConfirm: async () => {
+          const targets = this.users.filter(u => this.selectedIds.has(u.id) && u.enabled);
+          await Promise.all(targets.map(u =>
+            this.apiFetch(`/api/users/${u.id}`, { method:'PUT', body:JSON.stringify({...u, enabled:false}) }).catch(()=>{})
+          ));
+          this.showSuccess(`Disabled ${targets.length} users.`);
+          this.selectedIds = new Set();
+          await this.loadUsers();
+        }
+      };
+    },
+
+    async bulkEnable() {
+      const count = this.selectedIds.size;
+      this.confirmModal = {
+        show: true,
+        title: `Enable ${count} users`,
+        message: `This will re-enable logins for all ${count} selected users.`,
+        confirmLabel: 'Enable All',
+        onConfirm: async () => {
+          const targets = this.users.filter(u => this.selectedIds.has(u.id) && !u.enabled);
+          await Promise.all(targets.map(u =>
+            this.apiFetch(`/api/users/${u.id}`, { method:'PUT', body:JSON.stringify({...u, enabled:true}) }).catch(()=>{})
+          ));
+          this.showSuccess(`Enabled ${targets.length} users.`);
+          this.selectedIds = new Set();
+          await this.loadUsers();
+        }
+      };
+    },
+
+    async bulkDelete() {
+      const count = this.selectedIds.size;
+      this.confirmModal = {
+        show: true,
+        title: `Delete ${count} users`,
+        message: `This will permanently delete all ${count} selected users. This cannot be undone.`,
+        confirmLabel: 'Delete All',
+        onConfirm: async () => {
+          const ids = Array.from(this.selectedIds);
+          let ok = 0, fail = 0;
+          await Promise.all(ids.map(async id => {
+            try {
+              const resp = await this.apiFetch(`/api/users/${id}`, { method:'DELETE' });
+              if (resp.ok) ok++; else fail++;
+            } catch { fail++; }
+          }));
+          this.showSuccess(`Deleted ${ok} users.${fail > 0 ? ` (${fail} failed)` : ''}`);
+          this.selectedIds = new Set();
+          await this.loadUsers();
+        }
+      };
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // USER CRUD
+    // ─────────────────────────────────────────────────────────────────────────
+    async loadUsers() {
+      this.usersLoading = true;
+      this.currentPage = 1;
+      try {
+        const searchParam = this.userSearch ? `&search=${encodeURIComponent(this.userSearch)}` : '';
+        const resp = await this.apiFetch(`/api/users?max=500${searchParam}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.users = await resp.json();
+      } catch(e) { this.showError('Failed to load users: ' + e.message); }
+      finally { this.usersLoading = false; }
+    },
+
+    async createUser() {
+      if (!this.newUser.username) { this.showError('Username is required'); return; }
+      this.createUserLoading = true;
+      try {
+        const resp = await this.apiFetch('/api/users', { method: 'POST', body: JSON.stringify(this.newUser) });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? `HTTP ${resp.status}`);
+        this.showSuccess(`User "${this.newUser.username}" created.`);
+        this.newUser = { username:'', email:'', firstName:'', lastName:'', password:'' };
+        this.createUserOpen = false;
+        await this.loadUsers();
+      } catch(e) { this.showError('Failed to create user: ' + e.message); }
+      finally { this.createUserLoading = false; }
+    },
+
+    async deleteUser(userId, username) {
+      this.confirmModal = {
+        show: true,
+        title: 'Delete User',
+        message: `This will permanently delete "${username}". This cannot be undone.`,
+        confirmLabel: 'Delete',
+        onConfirm: async () => {
+          try {
+            const resp = await this.apiFetch(`/api/users/${userId}`, { method: 'DELETE' });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            this.showSuccess(`User "${username}" deleted.`);
+            await this.loadUsers();
+          } catch(e) { this.showError('Failed to delete: ' + e.message); }
+        }
+      };
+    },
+
+    async toggleUserEnabled(user) {
+      const action = user.enabled ? 'disable' : 'enable';
+      this.confirmModal = {
+        show: true,
+        title: `${user.enabled ? 'Disable' : 'Enable'} Account`,
+        message: user.enabled
+          ? `This will immediately block all logins for "${user.username}".`
+          : `This will re-enable logins for "${user.username}".`,
+        confirmLabel: user.enabled ? 'Disable' : 'Enable',
+        onConfirm: async () => {
+          try {
+            const resp = await this.apiFetch(`/api/users/${user.id}`, {
+              method: 'PUT',
+              body: JSON.stringify({ ...user, enabled: !user.enabled }),
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            this.showSuccess(`Account ${action}d.`);
+            user.enabled = !user.enabled;
+            if (this.drawerUser?.id === user.id) this.drawerUser = { ...this.drawerUser, enabled: user.enabled };
+          } catch(e) { this.showError(`Failed to ${action}: ` + e.message); }
+        }
+      };
+    },
+
+    async unlockUser(user) {
+      try {
+        const resp = await this.apiFetch(`/api/users/${user.id}/brute-force`, { method: 'DELETE' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.showSuccess(`User "${user.username}" unlocked.`);
+        user.bruteForced = false;
+        if (this.drawerUser?.id === user.id) this.drawerUser = { ...this.drawerUser, bruteForced: false };
+      } catch(e) { this.showError('Failed to unlock: ' + e.message); }
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // EXPORT / IMPORT
+    // ─────────────────────────────────────────────────────────────────────────
+    async exportUsers() {
+      this.exportLoading = true;
+      try {
+        const resp = await this.apiFetch('/api/users/export');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const blob = await resp.blob();
+        // Derive filename from Content-Disposition or fall back
+        const cd = resp.headers.get('Content-Disposition') ?? '';
+        const match = cd.match(/filename="?([^"]+)"?/);
+        const filename = match ? match[1] : `keycloak-users-${new Date().toISOString().slice(0,10)}.json`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename; a.click();
+        URL.revokeObjectURL(url);
+        this.showSuccess('Export downloaded.');
+      } catch(e) { this.showError('Export failed: ' + e.message); }
+      finally { this.exportLoading = false; }
+    },
+
+    handleImportFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => { this.importJson = e.target.result; };
+      reader.readAsText(file);
+    },
+
+    async importUsers() {
+      if (!this.importJson.trim()) { this.showError('Paste or upload a JSON file first.'); return; }
+      let parsed;
+      try {
+        parsed = JSON.parse(this.importJson);
+        if (!Array.isArray(parsed)) throw new Error('JSON must be an array of user objects.');
+      } catch(e) { this.showError('Invalid JSON: ' + e.message); return; }
+
+      this.importLoading = true;
+      this.importResults = null;
+      try {
+        const resp = await this.apiFetch('/api/users/import', {
+          method: 'POST',
+          body: JSON.stringify({ users: parsed, overwrite: this.importOverwrite }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ?? `HTTP ${resp.status}`);
+        this.importResults = data;
+        const { created, updated, skipped, errors } = data;
+        this.showSuccess(`Import complete — ${created} created, ${updated||0} updated, ${skipped} skipped, ${errors.length} errors.`);
+        if (created > 0 || (updated && updated > 0)) await this.loadUsers();
+      } catch(e) { this.showError('Import failed: ' + e.message); }
+      finally { this.importLoading = false; }
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // USER DRAWER
+    // ─────────────────────────────────────────────────────────────────────────
+    async openUserDrawer(user) {
+      this.drawerUser = user;
+      this.drawerGroups = null;
+      this.drawerRoles = null;
+      this.drawerSessions = null;
+      await Promise.all([
+        this.loadDrawerGroups(),
+        this.loadDrawerRoles(),
+        this.loadDrawerSessions(),
+      ]);
+    },
+
+    closeDrawer() {
+      this.drawerUser = null;
+      this.drawerGroups = null;
+      this.drawerRoles = null;
+      this.drawerSessions = null;
+    },
+
+    async loadDrawerGroups() {
+      if (!this.drawerUser) return;
+      try {
+        const resp = await this.apiFetch(`/api/users/${this.drawerUser.id}/groups`);
+        this.drawerGroups = resp.ok ? await resp.json() : [];
+      } catch { this.drawerGroups = []; }
+    },
+
+    async loadDrawerRoles() {
+      if (!this.drawerUser) return;
+      try {
+        const resp = await this.apiFetch(`/api/users/${this.drawerUser.id}/roles`);
+        this.drawerRoles = resp.ok ? await resp.json() : [];
+      } catch { this.drawerRoles = []; }
+    },
+
+    async loadDrawerSessions() {
+      if (!this.drawerUser) return;
+      try {
+        const resp = await this.apiFetch(`/api/users/${this.drawerUser.id}/sessions`);
+        this.drawerSessions = resp.ok ? await resp.json() : [];
+      } catch { this.drawerSessions = []; }
+    },
+
+    async killSession(user, sessionId) {
+      try {
+        await this.apiFetch(`/api/users/${user.id}/sessions/${sessionId}`, { method: 'DELETE' });
+        await this.loadDrawerSessions();
+        this.showSuccess('Session terminated.');
+      } catch(e) { this.showError('Failed to kill session: ' + e.message); }
+    },
+
+    async killAllSessions(user) {
+      this.confirmModal = {
+        show: true,
+        title: 'Force Logout',
+        message: `This will immediately terminate all active sessions for "${user.username}".`,
+        confirmLabel: 'Force Logout',
+        onConfirm: async () => {
+          try {
+            await this.apiFetch(`/api/users/${user.id}/sessions`, { method: 'DELETE' });
+            this.showSuccess(`All sessions for "${user.username}" terminated.`);
+            if (this.drawerUser?.id === user.id) this.drawerSessions = [];
+          } catch(e) { this.showError('Failed to force logout: ' + e.message); }
+        }
+      };
+    },
+
+    openResetPasswordModal() {
+      this.resetPasswordValue = '';
+      this.resetPasswordTemporary = true;
+      this.showResetPasswordModal = true;
+    },
+
+    async submitResetPassword() {
+      if (!this.resetPasswordValue || !this.drawerUser) return;
+      try {
+        const resp = await this.apiFetch(`/api/users/${this.drawerUser.id}/reset-password`, {
+          method: 'POST',
+          body: JSON.stringify({ password: this.resetPasswordValue, temporary: this.resetPasswordTemporary }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.showResetPasswordModal = false;
+        this.showSuccess('Password reset successfully.');
+      } catch(e) { this.showError('Password reset failed: ' + e.message); }
+    },
+
+    async sendVerifyEmail(user) {
+      try {
+        const resp = await this.apiFetch(`/api/users/${user.id}/send-verify-email`, { method: 'POST' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.showSuccess(`Verification email sent to "${user.email}".`);
+      } catch(e) { this.showError('Failed to send verification email: ' + e.message); }
+    },
+
+    async removeUserFromGroupViaDrawer(user, group) {
+      try {
+        const resp = await this.apiFetch(`/api/users/${user.id}/groups/${group.id}`, { method: 'DELETE' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.showSuccess(`Removed from ${group.path}.`);
+        await this.loadDrawerGroups();
+      } catch(e) { this.showError('Failed to remove from group: ' + e.message); }
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // UI HELPERS
+    // ─────────────────────────────────────────────────────────────────────────
+    userInitials(user) {
+      if (user.firstName && user.lastName) return (user.firstName[0] + user.lastName[0]).toUpperCase();
+      if (user.firstName) return user.firstName.substring(0,2).toUpperCase();
+      return (user.username || '?').substring(0,2).toUpperCase();
+    },
+
+    userStatusLabel(user) {
+      if (user.bruteForced) return 'Locked';
+      if (!user.enabled) return 'Disabled';
+      if (user.requiredActions && user.requiredActions.length > 0) return 'Pending';
+      return 'Active';
+    },
+
+    userStatusBadgeClass(user) {
+      if (user.bruteForced) return 'badge-locked';
+      if (!user.enabled)    return 'badge-disabled';
+      if (user.requiredActions && user.requiredActions.length > 0) return 'badge-pending';
+      return 'badge-active';
+    },
+
+    formatDate(epochMs) {
+      if (!epochMs) return '—';
+      return new Date(epochMs).toLocaleString();
+    },
+  };
+}
+</script>
+</body>
+</html>

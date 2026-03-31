@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Groups — App 4 Admin API</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg:#f1f5f9; --surface:#ffffff; --surface-2:#f8fafc;
+      --border:#e2e8f0; --border-strong:#cbd5e1;
+      --text:#0f172a; --text-2:#334155; --text-muted:#64748b; --text-faint:#94a3b8;
+      --primary:#3b82f6; --primary-dark:#2563eb; --primary-light:#dbeafe;
+      --success:#10b981; --success-light:#dcfce7;
+      --warning:#f59e0b; --warning-light:#fef3c7;
+      --danger:#ef4444; --danger-light:#fee2e2;
+      --nav-bg:#0f172a; --code-bg:#1e293b; --code-text:#e2e8f0;
+      --radius:8px; --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+    }
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:.9375rem;line-height:1.6;}
+
+    /* NAV */
+    nav{background:var(--nav-bg);padding:0 1.5rem;display:flex;align-items:center;gap:.75rem;height:54px;position:sticky;top:0;z-index:200;box-shadow:0 1px 0 rgba(255,255,255,.05);}
+    .nav-brand{display:flex;align-items:center;gap:.45rem;color:#fff;font-weight:700;font-size:.875rem;white-space:nowrap;text-decoration:none;flex-shrink:0;}
+    .nav-brand svg{color:#60a5fa;}
+    .nav-sep{width:1px;height:22px;background:rgba(255,255,255,.1);flex-shrink:0;}
+    .nav-links{display:flex;gap:.2rem;flex:1;overflow-x:auto;}
+    .nav-links a{display:flex;align-items:center;gap:.35rem;padding:.3rem .65rem;border-radius:5px;color:#94a3b8;text-decoration:none;font-size:.775rem;font-weight:500;white-space:nowrap;transition:color .15s,background .15s;}
+    .nav-links a:hover{color:#e2e8f0;background:rgba(255,255,255,.06);}
+    .nav-links a.active{color:#fff;background:rgba(59,130,246,.22);}
+    .nav-right{display:flex;align-items:center;gap:.5rem;flex-shrink:0;}
+    .auth-chip{display:flex;align-items:center;gap:.35rem;padding:.2rem .65rem;border-radius:20px;font-size:.75rem;font-weight:600;}
+    .auth-chip.on{background:rgba(16,185,129,.18);color:#34d399;border:1px solid rgba(16,185,129,.3);}
+    .auth-chip.off{background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.08);}
+    .btn-reset{display:flex;align-items:center;gap:.3rem;background:rgba(245,158,11,.14);color:#fbbf24;border:1px solid rgba(245,158,11,.28);padding:.2rem .6rem;border-radius:5px;font-size:.75rem;font-weight:600;cursor:pointer;transition:background .15s;}
+    .btn-reset:hover{background:rgba(245,158,11,.25);}
+
+    /* INNER NAV */
+    .inner-nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      position: sticky;
+      top: 54px;
+      z-index: 150;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .inner-nav-links {
+      display: flex;
+      gap: .2rem;
+      overflow-x: auto;
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+    .inner-nav-links a {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      padding: .55rem .875rem;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: .825rem;
+      font-weight: 5 00;
+      white-space: nowrap;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -1px;
+      transition: color .15s, border-color .15s;
+    }
+    .inner-nav-links a:hover { color: var(--text); }
+    .inner-nav-links a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+    /* LAYOUT */
+    .main{max-width:1300px;margin:0 auto;padding:1.5rem;display:flex;flex-direction:column;gap:1.25rem;}
+
+    /* CARD */
+    .card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);padding:1.5rem;}
+    .card-title{display:flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:700;color:var(--text);margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--border);}
+    .card-title svg{color:var(--primary);flex-shrink:0;}
+
+    /* BUTTONS */
+    .btn{display:inline-flex;align-items:center;gap:.4rem;padding:.5rem 1.1rem;border:none;border-radius:6px;font-size:.875rem;font-weight:600;cursor:pointer;transition:all .15s;}
+    .btn-primary{background:var(--primary);color:#fff;}
+    .btn-primary:hover:not(:disabled){background:var(--primary-dark);}
+    .btn-sm{padding:.3rem .7rem;font-size:.8rem;}
+    .btn-secondary{background:var(--surface-2);color:var(--text-2);border:1px solid var(--border-strong);}
+    .btn-secondary:hover:not(:disabled){background:var(--border);}
+    .btn-danger{background:var(--danger);color:#fff;}
+    .btn-danger:hover:not(:disabled){background:#dc2626;}
+    .btn-success{background:var(--success);color:#fff;}
+    .btn-success:hover:not(:disabled){background:#059669;}
+    .btn:disabled{opacity:.45;cursor:not-allowed;}
+
+    /* ALERTS */
+    .alert{display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 1rem;border-radius:6px;font-size:.875rem;}
+    .alert-error{background:var(--danger-light);color:#991b1b;border:1px solid #fca5a5;}
+    .alert-success{background:var(--success-light);color:#166534;border:1px solid #bbf7d0;}
+    .alert button{background:none;border:none;cursor:pointer;font-size:1.1rem;margin-left:auto;opacity:.55;flex-shrink:0;}
+
+    /* FORMS */
+    .field{display:flex;flex-direction:column;gap:.3rem;}
+    .field label{font-size:.8rem;font-weight:700;color:var(--text-2);}
+    .field input,.field select{padding:.45rem .75rem;border:1px solid var(--border-strong);border-radius:6px;font-size:.875rem;color:var(--text);background:var(--surface);transition:border-color .15s,box-shadow .15s;width:100%;font-family:inherit;}
+    .field input:focus,.field select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(59,130,246,.15);}
+
+    /* SPINNER */
+    .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+    .spinner.dark{border-color:var(--border-strong);border-top-color:var(--primary);}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    /* BADGES / STATUS */
+    .badge{display:inline-flex;align-items:center;gap:.25rem;padding:.15rem .5rem;border-radius:4px;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.3px;}
+    .badge-active{background:rgba(16,185,129,.12);color:var(--success);}
+    .badge-disabled{background:rgba(100,116,139,.12);color:var(--text-muted);}
+
+    /* TABLES */
+    table{width:100%;border-collapse:collapse;}
+    th{background:var(--surface-2);padding:.6rem .875rem;text-align:left;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-muted);border-bottom:2px solid var(--border-strong);}
+    td{padding:.6rem .875rem;border-bottom:1px solid var(--border);font-size:.875rem;vertical-align:middle;}
+    tr:hover td{background:var(--surface-2);}
+
+    /* GROUPS TREE */
+    .group-tree-node{border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:.5rem;}
+    .group-node-header{background:var(--surface-2);padding:.7rem 1rem;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+    .group-node-header:hover{background:var(--border);}
+    .group-node-name{font-weight:700;font-size:.875rem;}
+    .group-node-path{font-size:.75rem;color:var(--text-muted);font-family:'SF Mono','Cascadia Code','Monaco',monospace;}
+    .group-node-body{padding:.75rem 1rem;border-top:1px solid var(--border);}
+    .subgroup-indent{margin-left:1.5rem;border-left:2px solid var(--border);padding-left:.875rem;margin-top:.5rem;}
+
+    /* NO SESSION */
+    .no-session{padding:2rem;text-align:center;color:var(--text-muted);}
+    .no-session a{color:var(--primary);text-decoration:none;font-weight:600;}
+    .no-session a:hover{text-decoration:underline;}
+
+    [x-cloak]{display:none !important;}
+    @media(max-width:700px){nav{padding:0 1rem;}.main{padding:1rem;}}
+  </style>
+</head>
+<body>
+<div x-data="groupsApp()" x-init="init()" x-cloak>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-brand">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    Keycloak POC
+  </span>
+  <div class="nav-sep"></div>
+  <div class="nav-links">
+    <a href="http://localhost:3001"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>App1 OIDC</a>
+    <a href="http://localhost:3002"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>App2 PKCE</a>
+    <a href="http://localhost:3003"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>App3 SAML</a>
+    <a href="http://localhost:3004" class="active"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>App4 Admin API</a>
+    <a href="http://localhost:3005"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>App5 Groups</a>
+  </div>
+  <div class="nav-right">
+    <div class="auth-chip" :class="sessionId ? 'on' : 'off'">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+      <span x-show="sessionId" x-text="tokenInfo?.username"></span>
+      <span x-show="!sessionId">No session</span>
+    </div>
+    <button class="btn-reset" @click="resetSession()">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.36"/></svg>
+      Reset
+    </button>
+  </div>
+</nav>
+
+<!-- INNER NAV -->
+<div class="inner-nav">
+  <div class="inner-nav-links">
+    <a href="/">📊 Dashboard</a>
+    <a href="/users.html">👥 Users</a>
+    <a href="/groups.html" class="active">🏢 Groups</a>
+    <a href="/roles.html">🔐 Roles</a>
+    <a href="/analytics.html">📈 Analytics</a>
+    <a href="/explorer.html">⚡ API Explorer</a>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ALERTS -->
+<div x-show="errorMessage" class="alert alert-error" style="display:none">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+  <span x-text="errorMessage"></span>
+  <button @click="errorMessage = ''">&#x2715;</button>
+</div>
+<div x-show="successMessage" class="alert alert-success" style="display:none">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22,4 12,14.01 9,11.01"/></svg>
+  <span x-text="successMessage"></span>
+</div>
+
+<!-- NO SESSION MESSAGE -->
+<template x-if="!sessionId">
+  <div class="card">
+    <div class="no-session">
+      <h2 style="margin-bottom:1rem">Please login first</h2>
+      <p>You need to authenticate to access the Groups page.</p>
+      <a href="/" style="margin-top:1rem;display:inline-block">← Back to Dashboard</a>
+    </div>
+  </div>
+</template>
+
+<!-- GROUPS PAGE (requires session) -->
+<template x-if="sessionId">
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--border);">
+    <div style="display:flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:700;">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary)"><circle cx="17" cy="15" r="3"/><circle cx="7" cy="15" r="3"/><path d="M17 12V7a5 5 0 0 0-10 0v5"/></svg>
+      Groups
+      <span style="font-size:.78rem;font-weight:400;color:var(--text-muted)">realm: enterprise-demo · read operations + member management</span>
+    </div>
+    <button class="btn btn-primary btn-sm" @click="loadGroupsTab()" :disabled="groupsTabLoading">
+      <span class="spinner" x-show="groupsTabLoading"></span>
+      <span x-text="groupsTabLoading?'Loading…':'Refresh'"></span>
+    </button>
+  </div>
+
+  <div style="font-size:.82rem;color:var(--text-muted);background:var(--warning-light);border:1px solid #fde68a;border-radius:6px;padding:.6rem 1rem;margin-bottom:1rem;">
+    ℹ️ <strong>Scope:</strong> Adding/removing members is available here. Creating, renaming, or deleting groups must be done directly in the Keycloak Admin Console by IT.
+  </div>
+
+  <template x-if="groupsTab.length > 0">
+    <div>
+      <template x-for="g in groupsTab" :key="g.id">
+        <div class="group-tree-node">
+          <div class="group-node-header" @click="toggleGroupPanel(g.id)">
+            <div>
+              <span class="group-node-name" x-text="g.name"></span>
+              <span style="margin-left:.5rem;font-size:.75rem;color:var(--text-muted)" x-text="'('+( g.memberCount ?? 0 )+' members)'"></span>
+              <div class="group-node-path" x-text="g.path"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:.5rem;">
+              <svg :style="{transform: openGroupPanels[g.id] ? 'rotate(90deg)' : 'rotate(0)', transition:'transform .2s'}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg>
+            </div>
+          </div>
+          <div x-show="openGroupPanels[g.id]" class="group-node-body">
+            <!-- Add member search -->
+            <div style="display:flex;gap:.5rem;margin-bottom:.875rem;align-items:flex-end;">
+              <div class="field" style="flex:1">
+                <label>Add member (search by username/email)</label>
+                <input type="text" :x-model="'groupAddSearch_'+g.id" @input.debounce.300ms="searchUsersForGroup($event.target.value, g.id)" :placeholder="'Search users…'">
+              </div>
+            </div>
+            <div x-show="groupUserSearchResults[g.id] && groupUserSearchResults[g.id].length > 0" style="background:var(--surface-2);border:1px solid var(--border);border-radius:6px;max-height:160px;overflow-y:auto;margin-bottom:.875rem;">
+              <template x-for="u in (groupUserSearchResults[g.id] || [])" :key="u.id">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:.4rem .75rem;border-bottom:1px solid var(--border);font-size:.85rem;">
+                  <span><strong x-text="u.username"></strong> <span style="color:var(--text-muted)" x-text="u.email ? '· '+u.email : ''"></span></span>
+                  <button class="btn btn-success btn-sm" @click="addUserToGroup(u, g)">Add</button>
+                </div>
+              </template>
+            </div>
+            <!-- Members list -->
+            <div x-show="!groupMembersList[g.id]" style="color:var(--text-muted);font-size:.85rem;margin-bottom:.5rem">
+              <button class="btn btn-secondary btn-sm" @click="loadGroupMembers(g.id)">Load members</button>
+            </div>
+            <template x-if="groupMembersList[g.id]">
+              <div>
+                <div style="font-size:.8rem;font-weight:700;color:var(--text-muted);margin-bottom:.5rem" x-text="(groupMembersList[g.id].length) + ' members'"></div>
+                <table style="margin-top:0">
+                  <thead><tr><th>Username</th><th>Email</th><th>Status</th><th></th></tr></thead>
+                  <tbody>
+                    <template x-for="m in groupMembersList[g.id]" :key="m.id">
+                      <tr>
+                        <td><strong x-text="m.username"></strong></td>
+                        <td x-text="m.email||'—'"></td>
+                        <td><span class="badge" :class="m.enabled?'badge-active':'badge-disabled'" x-text="m.enabled?'Active':'Disabled'"></span></td>
+                        <td><button class="btn btn-danger btn-sm" @click="removeUserFromGroup(m, g)">Remove</button></td>
+                      </tr>
+                    </template>
+                    <tr x-show="groupMembersList[g.id].length===0"><td colspan="4" style="color:var(--text-muted);font-size:.85rem">No members</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+
+            <!-- Sub-groups -->
+            <template x-if="g.subGroups && g.subGroups.length > 0">
+              <div class="subgroup-indent">
+                <template x-for="sg in g.subGroups" :key="sg.id">
+                  <div class="group-tree-node" style="margin-bottom:.4rem">
+                    <div class="group-node-header" @click="toggleGroupPanel(sg.id)">
+                      <div>
+                        <span class="group-node-name" x-text="sg.name"></span>
+                        <span style="margin-left:.5rem;font-size:.75rem;color:var(--text-muted)" x-text="'('+( sg.memberCount ?? 0 )+' members)'"></span>
+                        <div class="group-node-path" x-text="sg.path"></div>
+                      </div>
+                      <svg :style="{transform: openGroupPanels[sg.id] ? 'rotate(90deg)' : 'rotate(0)', transition:'transform .2s'}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg>
+                    </div>
+                    <div x-show="openGroupPanels[sg.id]" class="group-node-body">
+                      <div style="display:flex;gap:.5rem;margin-bottom:.875rem;align-items:flex-end;">
+                        <div class="field" style="flex:1">
+                          <label>Add member</label>
+                          <input type="text" @input.debounce.300ms="searchUsersForGroup($event.target.value, sg.id)" placeholder="Search users…">
+                        </div>
+                      </div>
+                      <div x-show="groupUserSearchResults[sg.id] && groupUserSearchResults[sg.id].length > 0" style="background:var(--surface-2);border:1px solid var(--border);border-radius:6px;max-height:160px;overflow-y:auto;margin-bottom:.875rem;">
+                        <template x-for="u in (groupUserSearchResults[sg.id] || [])" :key="u.id">
+                          <div style="display:flex;justify-content:space-between;align-items:center;padding:.4rem .75rem;border-bottom:1px solid var(--border);font-size:.85rem;">
+                            <span><strong x-text="u.username"></strong> <span style="color:var(--text-muted)" x-text="u.email ? '· '+u.email : ''"></span></span>
+                            <button class="btn btn-success btn-sm" @click="addUserToGroup(u, sg)">Add</button>
+                          </div>
+                        </template>
+                      </div>
+                      <div x-show="!groupMembersList[sg.id]">
+                        <button class="btn btn-secondary btn-sm" @click="loadGroupMembers(sg.id)">Load members</button>
+                      </div>
+                      <template x-if="groupMembersList[sg.id]">
+                        <div>
+                          <table style="margin-top:0">
+                            <thead><tr><th>Username</th><th>Email</th><th></th></tr></thead>
+                            <tbody>
+                              <template x-for="m in groupMembersList[sg.id]" :key="m.id">
+                                <tr>
+                                  <td><strong x-text="m.username"></strong></td>
+                                  <td x-text="m.email||'—'"></td>
+                                  <td><button class="btn btn-danger btn-sm" @click="removeUserFromGroup(m, sg)">Remove</button></td>
+                                </tr>
+                              </template>
+                              <tr x-show="groupMembersList[sg.id].length===0"><td colspan="3" style="color:var(--text-muted)">No members</td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </div>
+  </template>
+  <p x-show="groupsTab.length===0 && !groupsTabLoading" style="color:var(--text-muted);font-size:.85rem">No groups loaded — click Refresh.</p>
+</div>
+</template>
+
+</div><!-- /.main -->
+</div><!-- /x-data -->
+<script>
+function groupsApp() {
+  return {
+    sessionId: null,
+    tokenInfo: null,
+    countdownSecs: 0,
+    _countdownTimer: null,
+    groupsTab: [],
+    groupsTabLoading: false,
+    openGroupPanels: {},
+    groupMembersList: {},
+    groupUserSearchResults: {},
+    errorMessage: '',
+    successMessage: '',
+
+    init() {
+      const saved = sessionStorage.getItem('app4_session');
+      if (saved) {
+        try {
+          const { sessionId, tokenInfo } = JSON.parse(saved);
+          this.sessionId = sessionId;
+          this.tokenInfo = tokenInfo;
+          this.startCountdown(new Date(tokenInfo.expiresAt));
+          this.loadGroupsTab();
+        } catch { sessionStorage.removeItem('app4_session'); }
+      }
+    },
+
+    authHeaders() {
+      return { 'X-Session-Id': this.sessionId, 'Content-Type': 'application/json' };
+    },
+
+    async apiFetch(path, options = {}) {
+      const resp = await fetch(path, { ...options, headers: { ...this.authHeaders(), ...(options.headers ?? {}) } });
+      if (resp.status === 401) {
+        this.sessionId = null; this.tokenInfo = null;
+        sessionStorage.removeItem('app4_session');
+        throw new Error('Session expired — please log in again.');
+      }
+      return resp;
+    },
+
+    showError(msg)   { this.errorMessage = msg; this.successMessage = ''; },
+    showSuccess(msg) { this.successMessage = msg; this.errorMessage = ''; setTimeout(() => { this.successMessage = ''; }, 4000); },
+
+    startCountdown(expiresAt) {
+      clearInterval(this._countdownTimer);
+      this._countdownTimer = setInterval(() => {
+        this.countdownSecs = Math.max(0, Math.round((expiresAt - Date.now()) / 1000));
+        if (this.countdownSecs === 0) {
+          clearInterval(this._countdownTimer);
+          this.sessionId = null; this.tokenInfo = null;
+          sessionStorage.removeItem('app4_session');
+          this.showError('Session expired — please log in again.');
+        }
+      }, 1000);
+    },
+
+    resetSession() {
+      clearInterval(this._countdownTimer);
+      sessionStorage.clear();
+      window.location.reload();
+    },
+
+    async loadGroupsTab() {
+      this.groupsTabLoading = true;
+      try {
+        const resp = await this.apiFetch('/api/groups');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.groupsTab = await resp.json();
+      } catch(e) { this.showError('Failed to load groups: ' + e.message); }
+      finally { this.groupsTabLoading = false; }
+    },
+
+    toggleGroupPanel(groupId) {
+      this.openGroupPanels = { ...this.openGroupPanels, [groupId]: !this.openGroupPanels[groupId] };
+      if (this.openGroupPanels[groupId] && !this.groupMembersList[groupId]) {
+        this.loadGroupMembers(groupId);
+      }
+    },
+
+    async loadGroupMembers(groupId) {
+      try {
+        const resp = await this.apiFetch(`/api/groups/${groupId}/members`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.groupMembersList = { ...this.groupMembersList, [groupId]: await resp.json() };
+      } catch(e) { this.showError('Failed to load members: ' + e.message); }
+    },
+
+    async searchUsersForGroup(query, groupId) {
+      if (!query || query.length < 2) {
+        this.groupUserSearchResults = { ...this.groupUserSearchResults, [groupId]: [] };
+        return;
+      }
+      try {
+        const resp = await this.apiFetch(`/api/users?search=${encodeURIComponent(query)}&max=10`);
+        if (!resp.ok) return;
+        this.groupUserSearchResults = { ...this.groupUserSearchResults, [groupId]: await resp.json() };
+      } catch { /* ignore */ }
+    },
+
+    async addUserToGroup(user, group) {
+      try {
+        const resp = await this.apiFetch(`/api/users/${user.id}/groups/${group.id}`, { method: 'PUT' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.showSuccess(`${user.username} added to ${group.path}.`);
+        this.groupUserSearchResults = { ...this.groupUserSearchResults, [group.id]: [] };
+        await this.loadGroupMembers(group.id);
+      } catch(e) { this.showError('Failed to add to group: ' + e.message); }
+    },
+
+    async removeUserFromGroup(user, group) {
+      try {
+        const resp = await this.apiFetch(`/api/users/${user.id}/groups/${group.id}`, { method: 'DELETE' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        this.showSuccess(`${user.username} removed from ${group.path}.`);
+        await this.loadGroupMembers(group.id);
+      } catch(e) { this.showError('Failed to remove from group: ' + e.message); }
+    },
+  };
+}
+</script>
+</body>
+</html>

@@ -7,8 +7,8 @@ COPY server.ts ./
 
 # Static files — overridden by volume mounts in development so a rebuild
 # is only needed when server.ts changes, not when editing the UI.
-COPY index.html ./
-COPY style.css  ./
+COPY *.html    ./
+COPY style.css ./
 
 EXPOSE 3004
 
