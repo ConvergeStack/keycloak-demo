@@ -1,114 +1,38 @@
-# Keycloak Enterprise Auth POC — Claude Context
+# Keycloak Enterprise Auth POC
 
-This file is read automatically by Claude when working in this project.
-It provides full context about the codebase, architecture, and conventions.
+POC showing Keycloak as enterprise IdP. Five standalone apps cover: OIDC auth code, OAuth2 PKCE, SAML 2.0, Admin REST API, group-based RBAC. Start: `podman-compose up --build -d`
 
----
+## Stack
+- Runtime: Podman + podman-compose (compose v3)
+- IdP: Keycloak 24.0.5 (Quarkus, production mode, HTTP enabled via `KC_PROXY=edge`)
+- DB: PostgreSQL 17 on **host** (not containerised); host: `host.containers.internal:5432`, db: `keycloak-demo`, user/pass: `postgres/postgres`
+- Apps 1,2,5: nginx:alpine serving static HTML + Alpine.js (CDN, no build step)
+- App 3: Node 20 + Express (SAML requires real backend for XML)
+- App 4: Deno HTTP server (token proxy) + nginx for static pages
+- Network: `keycloak-net` (single Podman bridge)
 
-## Project Purpose
-
-A self-contained Proof of Concept demonstrating Keycloak as an enterprise identity provider.
-Five standalone demo apps cover every major auth pattern: OIDC auth code flow, OAuth2 PKCE,
-SAML 2.0, Admin REST API CRUD, and group-based access control (RBAC).
-
-Everything runs via a single `podman-compose up --build -d`.
-
----
-
-## Runtime Stack
-
-| Layer | Technology |
-|---|---|
-| Container runtime | Podman + podman-compose (docker-compose v3 syntax) |
-| Identity provider | Keycloak 24.0.5 (Quarkus, production mode) |
-| Database | PostgreSQL 17 on the **host machine** (not containerised) |
-| App 1, 2, 4, 5 | Static HTML + Alpine.js served by nginx:alpine |
-| App 3 | Node.js 20 + Express (needs real backend for SAML XML) |
-| Frontend JS | Alpine.js from CDN — no build step, no bundler |
-| Network | Single Podman bridge network: `keycloak-net` |
-
----
-
-## Directory Structure
-
-```
-keycloak-poc/
-├── .claude/
-│   ├── CLAUDE.md                  ← you are here
-│   └── docs/
-│       ├── keycloak-setup.md      ← full manual Keycloak config guide
-│       ├── app1-oidc.md
-│       ├── app2-pkce.md
-│       ├── app3-saml.md
-│       ├── app4-admin-api.md
-│       └── app5-groups.md
-├── podman-compose.yml
-├── README.md
-├── keycloak/
-│   ├── realm-export.json          ← reference only; import is disabled
-│   └── themes/
-│       ├── README.md              ← theme onboarding guide and token reference
-│       ├── enterprise-pro/        ← fully custom UI theme (custom FTL + CSS)
-│       ├── enterprise-tokens/     ← token-system base (extends official KC v2)
-│       └── demo-client-brand/     ← example child brand; copy for new clients
-├── app1-oidc/
-│   ├── Dockerfile                 ← FROM nginx:alpine
-│   └── index.html                 ← ~890 lines, full OIDC flow
-├── app2-pkce/
-│   ├── Dockerfile
-│   └── index.html                 ← ~660 lines, PKCE step visualiser
-├── app3-saml/
-│   ├── Dockerfile                 ← FROM node:20-alpine
-│   ├── package.json
-│   ├── server.js                  ← Express + saml2-js + selfsigned
-│   └── index.html                 ← Alpine.js frontend
-├── app4-admin-api/
-│   ├── Dockerfile
-│   └── index.html                 ← ~970 lines, direct browser→KC API calls
-└── app5-groups/
-    ├── Dockerfile
-    └── index.html                 ← ~760 lines, RBAC permission matrix
-```
-
----
-
-## Service URLs
-
-| Service | URL | Notes |
+## Services
+| Service | URL | Creds |
 |---|---|---|
-| Keycloak Admin | http://localhost:8080 | admin / admin |
-| App 1 — OIDC | http://localhost:3001 | Authorization Code Flow |
-| App 2 — PKCE | http://localhost:3002 | OAuth2 PKCE with visualiser |
-| App 3 — SAML | http://localhost:3003 | SAML 2.0 SP-initiated SSO |
-| App 4 — Admin API | http://localhost:3004 | REST API CRUD demo |
-| App 5 — Groups | http://localhost:3005 | Group-based RBAC |
+| Keycloak Admin | http://localhost:8080 | admin/admin |
+| App 1 OIDC | http://localhost:3001 | — |
+| App 2 PKCE | http://localhost:3002 | — |
+| App 3 SAML | http://localhost:3003 | — |
+| App 4 Admin API | http://localhost:3004 | admin-api/AdminApi1234! |
+| App 5 Groups | http://localhost:3005 | — |
 
----
-
-## Keycloak Configuration
-
-Keycloak runs in **production mode** (`start`) with HTTP enabled (no TLS in this POC).
-Auto-import is disabled — realm must be configured manually via the UI.
-
-See `.claude/docs/keycloak-setup.md` for the complete step-by-step setup guide.
-
-### Required realm: `enterprise-demo`
-
-Clients the apps depend on:
-
-| Client ID | Protocol | Type | Used by |
+## Realm: `enterprise-demo`
+**Clients:**
+| Client ID | Protocol | Type | App |
 |---|---|---|---|
-| `oidc-web-app` | OIDC | Public | App 1 (port 3001) |
-| `oauth2-pkce-app` | OIDC | Public + PKCE | App 2 (port 3002) |
-| `http://localhost:3003/saml` | SAML | — | App 3 (port 3003) |
-| `api-client` | OIDC | Confidential | App 4 (service account) |
-| `app5-groups` | OIDC | Public | App 5 (port 3005) |
+| `oidc-web-app` | OIDC | Public | 1 |
+| `oauth2-pkce-app` | OIDC | Public+PKCE | 2 |
+| `http://localhost:3003/saml` | SAML | — | 3 |
+| `api-client` | OIDC | Confidential | 4 (M2M) |
+| `app5-groups` | OIDC | Public | 5 |
 
-Admin API user (in **master** realm): `admin-api` / `AdminApi1234!`
-
-### Test accounts (all in `enterprise-demo` realm, password `Demo1234!`)
-
-| User | Group | Effective Roles |
+**Test users** (all in `enterprise-demo`, password `Demo1234!`):
+| User | Group | Roles |
 |---|---|---|
 | alice | /admins | admin, viewer |
 | bob | /engineering/backend | manager, viewer |
@@ -116,117 +40,67 @@ Admin API user (in **master** realm): `admin-api` / `AdminApi1234!`
 | dave | /sales | viewer |
 | eve | /operations | viewer |
 
----
+**Admin API user** (master realm): `admin-api` / `AdminApi1234!` — needs `admin` realm role in master.
 
-## Database Connection
-
-Keycloak connects to PostgreSQL 17 running on the **host machine**, not a container.
-
+## Directory Structure
 ```
-Host:     host.containers.internal  (Podman magic hostname → host machine)
-Port:     5432
-Database: keycloak-demo
-User:     postgres
-Password: postgres
+keycloak-poc/
+├── .claude/CLAUDE.md + docs/      ← context docs
+├── podman-compose.yml
+├── keycloak/
+│   ├── realm-export.json          ← reference only (import disabled)
+│   └── themes/
+│       ├── enterprise-pro/        ← custom FTL+CSS theme
+│       ├── enterprise-tokens/     ← CSS-variable base theme
+│       └── demo-client-brand/     ← copy for new client brands
+├── app1-oidc/   Dockerfile + webapp/*.html
+├── app2-pkce/   Dockerfile + webapp/*.html
+├── app3-saml/   Dockerfile + server.ts + *.html
+├── app4-admin-api/ Dockerfile + server.ts + *.html + style.css
+└── app5-groups/ Dockerfile + webapp/*.html
 ```
 
-The host's `pg_hba.conf` must allow connections from Podman's subnet (typically `10.88.0.0/16`
-or `10.89.0.0/16`). See README.md troubleshooting section.
+Each app has an inner nav bar and multiple pages. All pages are self-contained (no shared files between containers).
 
----
+## Multi-Page Structure
+- **App 1**: index (login+flow), profile, tokens, setup
+- **App 2**: index (PKCE visualiser), profile, tokens, setup
+- **App 3**: index (flow+login), profile, setup
+- **App 4**: index (dashboard+login), users, groups, roles, analytics, explorer
+- **App 5**: index, groups, permissions, setup
 
-## Common Operations
+App 4 auth pattern: browser holds `sessionId` (UUID) in `sessionStorage` key `app4_session`; Deno holds actual token in `Map<sessionId, Session>`. All pages read this on `init()`.
 
-### Start everything
+## Common Commands
 ```bash
-podman-compose up --build -d
+podman-compose up --build -d            # start all
+podman-compose up keycloak              # keycloak only (debug)
+podman-compose logs -f keycloak         # logs
+podman-compose build app1-oidc && podman-compose up -d app1-oidc  # rebuild one app
+podman-compose down                     # stop (keeps PG data)
+# Hard reset KC: DROP/CREATE DATABASE "keycloak-demo" in PG, then restart keycloak
 ```
-
-### Start only Keycloak (for debugging)
-```bash
-podman-compose up keycloak
-```
-
-### View Keycloak logs
-```bash
-podman-compose logs -f keycloak
-```
-
-### Rebuild a single app after editing its HTML
-```bash
-podman-compose build app1-oidc && podman-compose up -d app1-oidc
-```
-
-### Tear down (keeps Postgres data on host)
-```bash
-podman-compose down
-```
-
-### Hard reset Keycloak (wipes KC config from Postgres — destructive)
-Connect to Postgres and run: `DROP DATABASE "keycloak-demo"; CREATE DATABASE "keycloak-demo";`
-Then restart: `podman-compose up -d keycloak`
-
----
 
 ## Key Design Decisions
+- No build step: Alpine.js from CDN, edit HTML → rebuild container = entire dev loop
+- Auto-import disabled: realm-export.json is reference only; configure KC manually via UI
+- `service_started` (not `service_healthy`) for app depends_on → apps start without waiting for KC healthcheck
+- App 3: `selfsigned` npm package generates SP keypair at container startup
+- App 4: all KC calls are server-to-server (Deno); browser never holds admin token; no CORS needed
 
-- **No build step for frontend**: All five app UIs use Alpine.js loaded from CDN.
-  Editing `index.html` then rebuilding the nginx container is the entire dev loop.
-
-- **Auto-import disabled**: The realm-export.json exists as a reference document
-  but is not mounted or imported. Keycloak is configured manually via UI.
-  This avoids permission issues with Podman rootless bind-mounts and schema
-  version mismatches between Keycloak versions.
-
-- **Production mode with HTTP**: `KC_PROXY=edge` + `--http-enabled=true` lets
-  Keycloak run in production mode without requiring TLS certificates for a local POC.
-
-- **App containers use `service_started`** (not `service_healthy`) for their
-  `depends_on` condition, so they start immediately without waiting for the
-  Keycloak healthcheck probe to pass.
-
-- **SAML app uses `selfsigned`** npm package to generate the SP keypair at
-  container startup. No pre-generated keys to manage.
-
-- **Admin API app makes direct browser→Keycloak calls**: No backend proxy needed
-  because Keycloak's admin API supports CORS and `webOrigins: ["*"]` is set on
-  the `admin-cli` client.
-
----
-
-## Per-App Documentation
-
-- [App 1 — OIDC Auth Code Flow](.claude/docs/app1-oidc.md)
-- [App 2 — OAuth2 PKCE](.claude/docs/app2-pkce.md)
-- [App 3 — SAML 2.0](.claude/docs/app3-saml.md)
-- [App 4 — Admin REST API](.claude/docs/app4-admin-api.md)
-- [App 5 — Group-Based RBAC](.claude/docs/app5-groups.md)
-- [Keycloak Manual Setup Guide](.claude/docs/keycloak-setup.md)
-
----
-
-## Login Themes
-
-Two custom login themes live in `keycloak/themes/`. Full onboarding instructions,
-token reference, and upgrade notes are in the themes README:
-
-- [Theme Onboarding Guide](keycloak/themes/README.md)
-
-### Theme summary
-
-| Theme | Extends | Use case |
+## Themes (keycloak/themes/)
+| Theme | Extends | Use |
 |---|---|---|
-| `enterprise-pro` | `keycloak` | Fully custom UI — dark brand panel, white form, custom FTL |
-| `enterprise-tokens` | `keycloak` | Token-system base — keeps KC's official layout, exposes CSS variables |
-| `demo-client-brand` | `enterprise-tokens` | Example child brand — copy this to onboard a new client |
+| `enterprise-pro` | keycloak | Custom dark brand panel + white form + FTL |
+| `enterprise-tokens` | keycloak | CSS-variable base, keeps KC layout |
+| `demo-client-brand` | enterprise-tokens | Example child brand |
 
-### Adding a new client brand (short form)
+New brand: `cp -r keycloak/themes/demo-client-brand keycloak/themes/<name>`, edit `tokens-override.css`, set in KC Admin → Client → Advanced → Login Theme.
 
-```bash
-cp -r keycloak/themes/demo-client-brand keycloak/themes/<client-name>
-# Edit keycloak/themes/<client-name>/login/resources/css/tokens-override.css
-# Keycloak Admin → Client → Advanced → Login Theme → <client-name>
-```
-
-See [`keycloak/themes/README.md`](keycloak/themes/README.md) for the full token
-reference and upgrade procedure.
+## Docs
+- `.claude/docs/keycloak-setup.md` — full manual KC setup (realm, clients, users, groups)
+- `.claude/docs/app1-oidc.md` — OIDC auth code flow details
+- `.claude/docs/app2-pkce.md` — PKCE flow details
+- `.claude/docs/app3-saml.md` — SAML 2.0 details
+- `.claude/docs/app4-admin-api.md` — Admin API proxy + multi-page dashboard
+- `.claude/docs/app5-groups.md` — Group RBAC details
