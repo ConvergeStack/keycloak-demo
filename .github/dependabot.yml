@@ -1,0 +1,38 @@
+# Dependabot updates. Security alerts and their fix PRs are on for every repo
+# through platform-project-factory ("ConvergeStack default" code security
+# configuration); this file adds routine updates, weekly, minor and patch
+# grouped into one PR per ecosystem. Majors come as their own PRs.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /app3-saml
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Chicago
+    groups:
+      npm:
+        update-types: ["minor", "patch"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - "/app1-oidc"
+      - "/app2-pkce"
+      - "/app3-saml"
+      - "/app4-admin-api"
+      - "/app5-groups"
+      - "/app6-mobile-pkce"
+      - "/app7-azure-ad"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Chicago
+    groups:
+      docker:
+        update-types: ["minor", "patch"]
+      docker-security:
+        applies-to: security-updates
+        patterns: ["*"]
